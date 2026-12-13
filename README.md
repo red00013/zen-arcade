@@ -20,7 +20,7 @@ Play online: https://red00013.github.io/zen-arcade/
   Progress is saved on the device.
   - 📱 iPad/phone: left thumb moves, right thumb aims & shoots, ⭐ button = Super
   - 💻 Computer: WASD/arrows + mouse, SPACE or E = Super
-  - A realistic-feeling arena: ponds that slow you down, trees, rocks,
+  - A realistic 3D arena: ponds that slow you down, trees, rocks,
     dirt paths, muzzle flash, recoil, stepping feet and shadows
   - 10 weapon classes (sniper, bomb lobber, spray, cannon…) and 8 Supers
     (Star Fan, Bubble Shield, Giant Mode, Meteor Rain…)
