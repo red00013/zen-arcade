@@ -72,6 +72,13 @@
   .charCard .cname { font-weight:900; font-size:13.5px; line-height:1.15; min-height:31px;
     display:flex; align-items:center; justify-content:center; text-shadow:0 2px 0 rgba(0,0,0,.35); }
   .charCard .crarity { font-weight:900; font-size:10.5px; letter-spacing:1px; }
+  .charCard.locked { filter:grayscale(.85) brightness(.62); }
+  .charCard .clock { font-weight:900; font-size:12px; color:#ffe082; }
+  #unlockBtn { font-family:inherit; font-size:20px; font-weight:900; color:#fff; cursor:pointer;
+    background:linear-gradient(#ab47bc,#6a1b9a); border:4px solid #fff; border-radius:999px;
+    padding:12px 28px; box-shadow:0 7px 0 rgba(0,0,0,.35); }
+  #unlockBtn:disabled { opacity:.45; cursor:default; }
+  #playBtn:disabled { opacity:.45; cursor:default; }
   .howto { max-width:640px; background:rgba(0,0,0,.28); border-radius:18px; padding:10px 18px;
     font-weight:700; font-size:15px; line-height:1.45; }
   .bigBtn { font-family:inherit; font-size:24px; font-weight:900; color:#4e2c00; cursor:pointer;
@@ -110,6 +117,8 @@
     <button class="filterBtn" data-rarity="superRare">💙 SUPER RARE 40</button>
     <input id="searchBox" type="search" placeholder="🔎 Search characters…">
     <button class="filterBtn" id="randomBtn">🎲 RANDOM</button>
+    <span class="filterBtn" id="starsPill">⭐ 0</span>
+    <span class="filterBtn" id="collectionPill">🏆 8/110</span>
   </div>
   <div id="selectedPanel">
     <div id="selFace">🤖</div>
@@ -121,10 +130,12 @@
       <div class="statRow"><span>💥 DMG</span><div class="statBar"><i id="statDmg"></i></div></div>
       <div class="statRow"><span>👟 SPEED</span><div class="statBar"><i id="statSpd"></i></div></div>
     </div>
+    <button id="unlockBtn" style="display:none">🔓 UNLOCK</button>
     <button class="bigBtn" id="playBtn">▶ PLAY</button>
   </div>
   <div id="rosterGrid"></div>
   <div class="howto">
+    ⭐ Earn <b>Stars</b> every match to unlock new characters — win for a bonus character drop!<br>
     💥 Smash crates to get <b>power cubes</b> — each one makes you stronger!<br>
     🌿 Hide in bushes. ☠️ Stay out of the poison gas as it shrinks!<br>
     📱 Left thumb move · right thumb aim &amp; shoot &nbsp;|&nbsp; 💻 WASD + mouse, SPACE = Super
@@ -246,6 +257,49 @@ const charById = {};
     });
   });
 }
+/* ---------- unlocking: earn Stars by playing ---------- */
+const STARTER_IDS = ['bolt-bot','ninja-nova','dino-dash','sprout-scout',
+                     'waffle-wolf','snail-surfer','taco-tiger','rainbow-ram'];
+const UNLOCK_COST = { superRare:20, epic:50, mythic:110, legendary:250 };
+let save = { stars:0, unlocked:[...STARTER_IDS], matches:0, wins:0 };
+try {
+  const raw = localStorage.getItem('cubeClashSave');
+  if (raw){
+    const parsed = JSON.parse(raw);
+    if (parsed && Array.isArray(parsed.unlocked)){
+      save = parsed;
+      for (const id of STARTER_IDS) if (!save.unlocked.includes(id)) save.unlocked.push(id);
+      save.unlocked = save.unlocked.filter(id => charById[id]);
+      save.stars = Math.max(0, save.stars|0);
+    }
+  }
+} catch(e){}
+function saveProgress(){ try { localStorage.setItem('cubeClashSave', JSON.stringify(save)); } catch(e){} }
+const isUnlocked = id => save.unlocked.includes(id);
+function luckyDrop(){
+  const locked = ROSTER.filter(c => !isUnlocked(c.id));
+  if (!locked.length) return null;
+  const weights = { superRare:50, epic:30, mythic:15, legendary:5 };
+  let total = 0;
+  for (const c of locked) total += weights[c.rarity];
+  let roll = Math.random()*total;
+  for (const c of locked){ roll -= weights[c.rarity]; if (roll<=0) return c; }
+  return locked[locked.length-1];
+}
+function awardMatchRewards(){
+  if (!endInfo || endInfo.rewarded) return;
+  endInfo.rewarded = true;
+  const placeStars = [0,40,30,24,16,16,10,10,6,6,6][endInfo.place] || 6;
+  const earned = placeStars + endInfo.kills*5 + endInfo.cubes*2;
+  save.stars += earned; save.matches++;
+  let drop = null;
+  if (endInfo.place===1){ save.wins++; drop = luckyDrop(); }
+  else if (endInfo.place<=3 && Math.random()<0.25) drop = luckyDrop();
+  if (drop) save.unlocked.push(drop.id);
+  else if (endInfo.place===1) save.stars += 100; // collection complete bonus
+  saveProgress();
+  endInfo.earned = earned; endInfo.drop = drop;
+}
 function randomBotCharacter(usedIds){
   const roll = Math.random();
   const rarity = roll<0.07 ? 'legendary' : roll<0.25 ? 'mythic' : roll<0.55 ? 'epic' : 'superRare';
@@ -317,7 +371,7 @@ function collide(e){
 const ZONE_KEYS = [ // [time, radius, cx, cy] — a full match runs about 2.5 minutes
   [0,1150,800,800],[20,1150,800,800],[45,770,760,830],[60,770,760,830],
   [85,480,845,755],[100,480,845,755],[122,265,800,800],[136,265,800,800],
-  [156,120,800,800],[9999,120,800,800],
+  [156,120,800,800],[175,120,800,800],[200,45,800,800],[9999,45,800,800],
 ];
 function zoneAt(t){
   for (let i=1;i<ZONE_KEYS.length;i++){
@@ -519,6 +573,7 @@ function checkEnd(){
 }
 function showEnd(){
   state = 'ended';
+  awardMatchRewards();
   const p = endInfo.place;
   document.getElementById('endTitle').textContent =
     p===1 ? '🏆 YOU WIN!' : p<=3 ? `🥉 #${p} — SO CLOSE!` : `💥 #${p} PLACE`;
@@ -526,7 +581,10 @@ function showEnd(){
   document.getElementById('endStats').innerHTML =
     `${player.char.emoji} ${player.char.name} · ⚔️ KOs: <b>${endInfo.kills}</b> &nbsp;·&nbsp; 🟩 Cubes: <b>${endInfo.cubes}</b><br>` +
     `⏱️ Survived ${Math.floor(matchTime/60)}:${String(Math.floor(matchTime%60)).padStart(2,'0')}` +
-    (best ? ` &nbsp;·&nbsp; ⭐ Best finish: #${best}` : '');
+    (best ? ` &nbsp;·&nbsp; ⭐ Best finish: #${best}` : '') +
+    `<br>⭐ +${endInfo.earned} Stars earned! &nbsp;(you have ${save.stars})` +
+    (endInfo.drop ? `<br>🎁 NEW CHARACTER UNLOCKED: ${endInfo.drop.emoji} <b>${endInfo.drop.name}</b> (${RARITIES[endInfo.drop.rarity].label})!` : '') +
+    `<br>🏆 Collection: ${save.unlocked.length}/110 characters`;
   document.getElementById('end').classList.remove('hidden');
   if (p===1){ [523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,0.22,'square',0.06),i*150)); }
 }
@@ -1090,7 +1148,7 @@ requestAnimationFrame(loop);
 
 /* ---------- buttons ---------- */
 let selectedCharId = localStorage.getItem('cubeClashChar');
-if (!charById[selectedCharId]) selectedCharId = 'bolt-bot';
+if (!charById[selectedCharId] || !isUnlocked(selectedCharId)) selectedCharId = 'bolt-bot';
 let rosterFilter = 'all';
 function selectCharacter(id){
   selectedCharId = id;
@@ -1107,6 +1165,30 @@ function selectCharacter(id){
   document.getElementById('statSpd').style.width = clamp((ch.cfg.speed-190)/110*100,6,100)+'%';
   document.querySelectorAll('.charCard').forEach(card =>
     card.classList.toggle('selected', card.dataset.id === id));
+  const unlocked = isUnlocked(id), cost = UNLOCK_COST[ch.rarity];
+  const playBtn = document.getElementById('playBtn');
+  playBtn.disabled = !unlocked;
+  playBtn.textContent = unlocked ? '▶ PLAY' : '🔒 LOCKED';
+  const unlockBtn = document.getElementById('unlockBtn');
+  unlockBtn.style.display = unlocked ? 'none' : '';
+  unlockBtn.disabled = save.stars < cost;
+  unlockBtn.textContent = save.stars >= cost
+    ? '🔓 UNLOCK for ⭐' + cost
+    : '🔒 Need ⭐' + cost + ' (you have ' + save.stars + ')';
+  document.getElementById('starsPill').textContent = '⭐ ' + save.stars;
+  document.getElementById('collectionPill').textContent =
+    '🏆 ' + save.unlocked.length + '/110';
+}
+function unlockSelected(){
+  const ch = charById[selectedCharId];
+  if (!ch || isUnlocked(ch.id)) return;
+  const cost = UNLOCK_COST[ch.rarity];
+  if (save.stars < cost) return;
+  save.stars -= cost;
+  save.unlocked.push(ch.id);
+  saveProgress();
+  renderRoster(); selectCharacter(ch.id);
+  [523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,0.2,'square',0.06),i*120));
 }
 function renderRoster(){
   const q = document.getElementById('searchBox').value.trim().toLowerCase();
@@ -1117,13 +1199,15 @@ function renderRoster(){
     if (q && !(ch.name+' '+ch.weapon+' '+RARITIES[ch.rarity].label).toLowerCase().includes(q)) continue;
     const rar = RARITIES[ch.rarity];
     const card = document.createElement('button');
-    card.className = 'charCard' + (ch.id===selectedCharId ? ' selected' : '');
+    const locked = !isUnlocked(ch.id);
+    card.className = 'charCard' + (ch.id===selectedCharId ? ' selected' : '') + (locked ? ' locked' : '');
     card.dataset.id = ch.id;
     card.style.background = 'linear-gradient(' + ch.color + ',' + ch.dark + ')';
     card.style.borderColor = rar.color;
     card.innerHTML = '<div class="face">'+ch.emoji+'</div>' +
       '<div class="cname">'+ch.name+'</div>' +
-      '<div class="crarity" style="color:'+rar.glow+'">'+rar.label+'</div>';
+      '<div class="crarity" style="color:'+rar.glow+'">'+rar.label+'</div>' +
+      (locked ? '<div class="clock">🔒 ⭐'+UNLOCK_COST[ch.rarity]+'</div>' : '');
     card.addEventListener('click', () => { selectCharacter(ch.id); beep(760,0.07,'square',0.04); });
     grid.appendChild(card);
   }
@@ -1139,7 +1223,8 @@ document.querySelectorAll('.filterBtn[data-rarity]').forEach(btn =>
   }));
 document.getElementById('searchBox').addEventListener('input', renderRoster);
 document.getElementById('randomBtn').addEventListener('click', () => {
-  const ch = ROSTER[Math.floor(Math.random()*ROSTER.length)];
+  const pool = ROSTER.filter(c => isUnlocked(c.id));
+  const ch = pool[Math.floor(Math.random()*pool.length)];
   rosterFilter = 'all';
   document.getElementById('searchBox').value = '';
   document.querySelectorAll('.filterBtn[data-rarity]').forEach(b =>
@@ -1149,7 +1234,10 @@ document.getElementById('randomBtn').addEventListener('click', () => {
   if (card) card.scrollIntoView({behavior:'smooth', block:'center'});
   beep(520,0.1,'square',0.05,420);
 });
-document.getElementById('playBtn').addEventListener('click', () => startMatch(selectedCharId));
+document.getElementById('playBtn').addEventListener('click', () => {
+  if (isUnlocked(selectedCharId)) startMatch(selectedCharId);
+});
+document.getElementById('unlockBtn').addEventListener('click', unlockSelected);
 renderRoster();
 selectCharacter(selectedCharId);
 document.getElementById('againBtn').addEventListener('click', () => startMatch(chosenCharId));
@@ -1157,6 +1245,7 @@ document.getElementById('heroBtn').addEventListener('click', () => {
   state='menu';
   document.getElementById('end').classList.add('hidden');
   document.getElementById('menu').classList.remove('hidden');
+  renderRoster(); selectCharacter(selectedCharId);
 });
 document.getElementById('superBtn').addEventListener('pointerdown', ev => {
   ev.preventDefault(); if (state==='playing') useSuper(player);
