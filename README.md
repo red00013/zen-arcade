@@ -13,7 +13,9 @@ Play online: https://red00013.github.io/zen-arcade/
   crates for power cubes, hide in bushes, stay out of the shrinking poison
   gas, last one standing wins. Pick characters by rarity filter or search. You start with 8 characters and
   earn ⭐ Stars every match to unlock the rest (Super Rare 20, Epic 50,
-  Mythic 110, Legendary 250); winning a match also drops a bonus character.
+  Mythic 110, Legendary 250); winning a match earns a 🎁 Mystery Box (lose and there's no box!) — inside
+  can be a ⬆️ level-up for a random character you own (max Level 10, +7% HP
+  and damage per level), a brand-new character, or a ⭐ Star jackpot.
   Progress is saved on the device.
   - 📱 iPad/phone: left thumb moves, right thumb aims & shoots, ⭐ button = Super
   - 💻 Computer: WASD/arrows + mouse, SPACE or E = Super
