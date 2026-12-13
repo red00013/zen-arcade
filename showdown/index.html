@@ -79,6 +79,12 @@
     padding:12px 28px; box-shadow:0 7px 0 rgba(0,0,0,.35); }
   #unlockBtn:disabled { opacity:.45; cursor:default; }
   #playBtn:disabled { opacity:.45; cursor:default; }
+  #boxBtn { font-family:inherit; font-size:26px; font-weight:900; color:#4e2c00; cursor:pointer;
+    background:linear-gradient(#ffe082,#ffb300); border:5px solid #fff; border-radius:26px;
+    padding:16px 34px; box-shadow:0 8px 0 rgba(0,0,0,.4); animation:boxWiggle .55s infinite alternate; }
+  @keyframes boxWiggle { from{transform:rotate(-2.5deg) scale(1)} to{transform:rotate(2.5deg) scale(1.06)} }
+  #boxReveal { font-size:24px; font-weight:900; min-height:34px; text-shadow:0 3px 0 rgba(0,0,0,.4); }
+  .charCard .clevel { font-weight:900; font-size:12px; color:#ffe082; }
   .howto { max-width:640px; background:rgba(0,0,0,.28); border-radius:18px; padding:10px 18px;
     font-weight:700; font-size:15px; line-height:1.45; }
   .bigBtn { font-family:inherit; font-size:24px; font-weight:900; color:#4e2c00; cursor:pointer;
@@ -135,7 +141,7 @@
   </div>
   <div id="rosterGrid"></div>
   <div class="howto">
-    ⭐ Earn <b>Stars</b> every match to unlock new characters — win for a bonus character drop!<br>
+    ⭐ Earn <b>Stars</b> every match to unlock characters. 🎁 <b>Win</b> a match to earn a Mystery Box — it can level up a random character!<br>
     💥 Smash crates to get <b>power cubes</b> — each one makes you stronger!<br>
     🌿 Hide in bushes. ☠️ Stay out of the poison gas as it shrinks!<br>
     📱 Left thumb move · right thumb aim &amp; shoot &nbsp;|&nbsp; 💻 WASD + mouse, SPACE = Super
@@ -145,6 +151,8 @@
 <div class="overlay hidden" id="end">
   <h1 class="logo" id="endTitle">🏆 YOU WIN!</h1>
   <div id="endStats"></div>
+  <button id="boxBtn" style="display:none">🎁 TAP TO OPEN YOUR WINNER'S BOX!</button>
+  <div id="boxReveal"></div>
   <button class="bigBtn" id="againBtn">▶ PLAY AGAIN</button>
   <button class="ghostBtn" id="heroBtn">Change character</button>
 </div>
@@ -261,7 +269,7 @@ const charById = {};
 const STARTER_IDS = ['bolt-bot','ninja-nova','dino-dash','sprout-scout',
                      'waffle-wolf','snail-surfer','taco-tiger','rainbow-ram'];
 const UNLOCK_COST = { superRare:20, epic:50, mythic:110, legendary:250 };
-let save = { stars:0, unlocked:[...STARTER_IDS], matches:0, wins:0 };
+let save = { stars:0, unlocked:[...STARTER_IDS], matches:0, wins:0, levels:{} };
 try {
   const raw = localStorage.getItem('cubeClashSave');
   if (raw){
@@ -271,11 +279,22 @@ try {
       for (const id of STARTER_IDS) if (!save.unlocked.includes(id)) save.unlocked.push(id);
       save.unlocked = save.unlocked.filter(id => charById[id]);
       save.stars = Math.max(0, save.stars|0);
+      if (!save.levels || typeof save.levels!=='object') save.levels = {};
     }
   }
 } catch(e){}
 function saveProgress(){ try { localStorage.setItem('cubeClashSave', JSON.stringify(save)); } catch(e){} }
 const isUnlocked = id => save.unlocked.includes(id);
+const MAX_LEVEL = 10;
+const charLevel = id => clamp(save.levels[id] || 1, 1, MAX_LEVEL);
+function leveledCfg(ch, level){
+  const k = 1 + (level-1)*0.07; // +7% HP and damage per level
+  return Object.assign({}, ch.cfg, {
+    hp: Math.round(ch.cfg.hp*k/10)*10,
+    dmg: Math.round(ch.cfg.dmg*k/5)*5,
+    speed: Math.round(ch.cfg.speed*(1+(level-1)*0.01)),
+  });
+}
 function luckyDrop(){
   const locked = ROSTER.filter(c => !isUnlocked(c.id));
   if (!locked.length) return null;
@@ -292,13 +311,38 @@ function awardMatchRewards(){
   const placeStars = [0,40,30,24,16,16,10,10,6,6,6][endInfo.place] || 6;
   const earned = placeStars + endInfo.kills*5 + endInfo.cubes*2;
   save.stars += earned; save.matches++;
-  let drop = null;
-  if (endInfo.place===1){ save.wins++; drop = luckyDrop(); }
-  else if (endInfo.place<=3 && Math.random()<0.25) drop = luckyDrop();
-  if (drop) save.unlocked.push(drop.id);
-  else if (endInfo.place===1) save.stars += 100; // collection complete bonus
+  if (endInfo.place===1) save.wins++;
   saveProgress();
-  endInfo.earned = earned; endInfo.drop = drop;
+  endInfo.earned = earned;
+  endInfo.box = endInfo.place===1;   // win = Mystery Box, lose = no box
+  endInfo.boxOpened = false;
+  endInfo.boxResult = null;
+}
+function openWinnerBox(){
+  if (!endInfo || !endInfo.box || endInfo.boxOpened) return null;
+  endInfo.boxOpened = true;
+  const levelable = save.unlocked.map(id=>charById[id]).filter(c=>c && charLevel(c.id)<MAX_LEVEL);
+  const locked = ROSTER.filter(c => !isUnlocked(c.id));
+  const roll = Math.random();
+  let result;
+  if (roll < 0.55 && levelable.length){
+    const ch = levelable[Math.floor(Math.random()*levelable.length)];
+    save.levels[ch.id] = charLevel(ch.id) + 1;
+    result = { kind:'levelup', char:ch, level:save.levels[ch.id],
+      text:'⬆️ LEVEL UP! ' + ch.emoji + ' ' + ch.name + ' is now Level ' + save.levels[ch.id] + '!' };
+  } else if (roll < 0.80 && locked.length){
+    const ch = luckyDrop();
+    save.unlocked.push(ch.id);
+    result = { kind:'unlock', char:ch,
+      text:'🎉 NEW CHARACTER! ' + ch.emoji + ' ' + ch.name + ' (' + RARITIES[ch.rarity].label + ')!' };
+  } else {
+    const stars = 50 + Math.floor(Math.random()*71); // 50-120
+    save.stars += stars;
+    result = { kind:'stars', stars, text:'⭐ JACKPOT! +' + stars + ' Stars!' };
+  }
+  saveProgress();
+  endInfo.boxResult = result;
+  return result;
 }
 function randomBotCharacter(usedIds){
   const roll = Math.random();
@@ -410,8 +454,9 @@ let player = null, matchTime = 0, shake = 0, endTimer = 0, endInfo = null, chose
 const cam = {x:800, y:800};
 
 function makeEntity(ch, x, y, isPlayer){
-  const h = ch.cfg;
-  return { char:ch, cfg:h, x, y, vx:0, vy:0, r:23, isPlayer, name:ch.name,
+  const level = isPlayer ? charLevel(ch.id) : 1 + Math.floor(Math.random()*3);
+  const h = leveledCfg(ch, level);
+  return { char:ch, level, cfg:h, x, y, vx:0, vy:0, r:23, isPlayer, name:ch.name,
     color:ch.color, dark:ch.dark,
     hp:h.hp, maxHp:h.hp, mvx:0, mvy:0, aim:rand(0,TAU), ammo:3, reloadT:0, fireT:0,
     cubes:0, kills:0, super:0, alive:true, lastShot:-99, lastHurt:-99, hitFlash:0,
@@ -583,8 +628,10 @@ function showEnd(){
     `⏱️ Survived ${Math.floor(matchTime/60)}:${String(Math.floor(matchTime%60)).padStart(2,'0')}` +
     (best ? ` &nbsp;·&nbsp; ⭐ Best finish: #${best}` : '') +
     `<br>⭐ +${endInfo.earned} Stars earned! &nbsp;(you have ${save.stars})` +
-    (endInfo.drop ? `<br>🎁 NEW CHARACTER UNLOCKED: ${endInfo.drop.emoji} <b>${endInfo.drop.name}</b> (${RARITIES[endInfo.drop.rarity].label})!` : '') +
+    (endInfo.box ? '' : '<br>🎁 Win a match to earn a Mystery Box!') +
     `<br>🏆 Collection: ${save.unlocked.length}/110 characters`;
+  document.getElementById('boxBtn').style.display = endInfo.box ? '' : 'none';
+  document.getElementById('boxReveal').textContent = '';
   document.getElementById('end').classList.remove('hidden');
   if (p===1){ [523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,0.22,'square',0.06),i*150)); }
 }
@@ -1158,11 +1205,13 @@ function selectCharacter(id){
   const rarEl = document.getElementById('selRarity');
   rarEl.textContent = rar.label;
   rarEl.style.color = rar.glow;
+  const lvl = charLevel(ch.id), eff = leveledCfg(ch, lvl);
   document.getElementById('selDesc').textContent =
-    ch.weapon + ' · ⭐ ' + ch.superName + ': ' + SUPERS[ch.superKey].desc;
-  document.getElementById('statHp').style.width  = clamp(ch.cfg.hp/6200*100,6,100)+'%';
-  document.getElementById('statDmg').style.width = clamp(ch.cfg.dmg*ch.cfg.pellets/1150*100,6,100)+'%';
-  document.getElementById('statSpd').style.width = clamp((ch.cfg.speed-190)/110*100,6,100)+'%';
+    '⬆️ Level ' + lvl + (lvl>=MAX_LEVEL?' (MAX!)':'') + ' · ' + ch.weapon +
+    ' · ⭐ ' + ch.superName + ': ' + SUPERS[ch.superKey].desc;
+  document.getElementById('statHp').style.width  = clamp(eff.hp/7000*100,6,100)+'%';
+  document.getElementById('statDmg').style.width = clamp(eff.dmg*eff.pellets/1300*100,6,100)+'%';
+  document.getElementById('statSpd').style.width = clamp((eff.speed-190)/115*100,6,100)+'%';
   document.querySelectorAll('.charCard').forEach(card =>
     card.classList.toggle('selected', card.dataset.id === id));
   const unlocked = isUnlocked(id), cost = UNLOCK_COST[ch.rarity];
@@ -1207,7 +1256,8 @@ function renderRoster(){
     card.innerHTML = '<div class="face">'+ch.emoji+'</div>' +
       '<div class="cname">'+ch.name+'</div>' +
       '<div class="crarity" style="color:'+rar.glow+'">'+rar.label+'</div>' +
-      (locked ? '<div class="clock">🔒 ⭐'+UNLOCK_COST[ch.rarity]+'</div>' : '');
+      (locked ? '<div class="clock">🔒 ⭐'+UNLOCK_COST[ch.rarity]+'</div>'
+              : '<div class="clevel">⬆️ Lv ' + charLevel(ch.id) + '</div>');
     card.addEventListener('click', () => { selectCharacter(ch.id); beep(760,0.07,'square',0.04); });
     grid.appendChild(card);
   }
@@ -1240,8 +1290,27 @@ document.getElementById('playBtn').addEventListener('click', () => {
 document.getElementById('unlockBtn').addEventListener('click', unlockSelected);
 renderRoster();
 selectCharacter(selectedCharId);
-document.getElementById('againBtn').addEventListener('click', () => startMatch(chosenCharId));
+function claimBoxIfPending(){
+  if (endInfo && endInfo.box && !endInfo.boxOpened){
+    const r = openWinnerBox();
+    if (r) document.getElementById('boxReveal').textContent = r.text;
+  }
+}
+document.getElementById('boxBtn').addEventListener('click', () => {
+  const r = openWinnerBox();
+  if (!r) return;
+  document.getElementById('boxBtn').style.display = 'none';
+  document.getElementById('boxReveal').textContent = r.text;
+  [523,659,784,1046,1318].forEach((f,i)=>setTimeout(()=>beep(f,0.22,'square',0.06),i*130));
+});
+document.getElementById('againBtn').addEventListener('click', () => {
+  if (endInfo && endInfo.box && !endInfo.boxOpened){
+    claimBoxIfPending();
+    setTimeout(() => startMatch(chosenCharId), 1400); // let Zen see the prize first
+  } else startMatch(chosenCharId);
+});
 document.getElementById('heroBtn').addEventListener('click', () => {
+  claimBoxIfPending();
   state='menu';
   document.getElementById('end').classList.add('hidden');
   document.getElementById('menu').classList.remove('hidden');
