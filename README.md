@@ -8,8 +8,9 @@ Play online: https://red00013.github.io/zen-arcade/
 ## Games
 
 - **Cube Clash: Showdown** (`showdown/`) — an original top-down arena battler.
-  **110 characters** (15 Legendary 👑, 30 Mythic 🔥, 25 Epic 💜, 40 Super Rare 💙),
-  each with its own weapon class and Super. 10 fighters (you + 9 bots), smash
+  **112 characters** (2 BLAST 💥, 15 Legendary 👑, 30 Mythic 🔥, 25 Epic 💜, 40 Super Rare 💙),
+  each with its own weapon class, Super, and special attack feature
+  (🔥 Burn, ❄️ Frost, ⚡ Chain Shock, 🩸 Drain, 🎯 Critical, 🧲 Cube Magnet…). 10 fighters (you + 9 bots), smash
   crates for power cubes, hide in bushes, stay out of the shrinking poison
   gas, last one standing wins. Pick characters by rarity filter or search. You start with 8 characters and
   earn ⭐ Stars every match to unlock the rest (Super Rare 20, Epic 50,
@@ -19,6 +20,8 @@ Play online: https://red00013.github.io/zen-arcade/
   Progress is saved on the device.
   - 📱 iPad/phone: left thumb moves, right thumb aims & shoots, ⭐ button = Super
   - 💻 Computer: WASD/arrows + mouse, SPACE or E = Super
+  - A realistic-feeling arena: ponds that slow you down, trees, rocks,
+    dirt paths, muzzle flash, recoil, stepping feet and shadows
   - 10 weapon classes (sniper, bomb lobber, spray, cannon…) and 8 Supers
     (Star Fan, Bubble Shield, Giant Mode, Meteor Rain…)
 
