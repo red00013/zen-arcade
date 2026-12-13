@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zen's Arcade</title>
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; min-height:100vh; color:#fff; text-align:center; padding:34px 18px 50px;
+    font-family:ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif;
+    background:radial-gradient(ellipse at 50% 0%, #3949ab 0%, #1a237e 55%, #0d1233 100%); }
+  h1 { margin:0; font-size:clamp(44px,10vw,80px); font-weight:900; color:#ffd54f;
+    -webkit-text-stroke:3px #4e2c00; text-shadow:0 5px 0 #b26a00,0 12px 26px rgba(0,0,0,.5);
+    transform:rotate(-2deg); }
+  .sub { font-weight:800; font-size:clamp(16px,3.5vw,21px); opacity:.95; margin:14px 0 30px; }
+  .grid { display:flex; flex-wrap:wrap; gap:18px; justify-content:center; max-width:900px; margin:0 auto; }
+  .card { width:min(300px,86vw); border-radius:26px; padding:24px 18px; text-decoration:none; color:#fff;
+    border:5px solid #fff; box-shadow:0 9px 0 rgba(0,0,0,.4); transition:transform .12s; display:block; }
+  .card:hover { transform:translateY(-5px) rotate(-1deg); }
+  .card .art { font-size:78px; line-height:1.15; filter:drop-shadow(0 6px 0 rgba(0,0,0,.25)); }
+  .card h2 { margin:6px 0 4px; font-size:30px; font-weight:900; text-shadow:0 3px 0 rgba(0,0,0,.3); }
+  .card p { margin:0; font-weight:700; font-size:16px; line-height:1.45; }
+  .play { display:inline-block; margin-top:14px; background:#ffd54f; color:#4e2c00; font-weight:900;
+    font-size:19px; padding:9px 30px; border-radius:999px; box-shadow:0 4px 0 rgba(0,0,0,.35); }
+  .soon { opacity:.75; border-style:dashed; }
+  footer { margin-top:38px; font-weight:700; opacity:.8; font-size:15px; }
+</style>
+</head>
+<body>
+  <h1>ZEN'S ARCADE</h1>
+  <p class="sub">🎮 Games designed by Zen, built with Muse 🎮</p>
+  <div class="grid">
+    <a class="card" href="showdown/" style="background:linear-gradient(#66bb6a,#2e7d32)">
+      <div class="art">🤖🥷🦖</div>
+      <h2>CUBE CLASH</h2>
+      <p>Showdown! 10 fighters, power cubes, hiding bushes and shrinking poison gas. Last one standing wins!</p>
+      <span class="play">▶ PLAY</span>
+    </a>
+    <div class="card soon" style="background:linear-gradient(#5c6bc0,#283593)">
+      <div class="art">🛠️</div>
+      <h2>NEXT GAME</h2>
+      <p>Zen is designing it…<br>What should it be?</p>
+    </div>
+  </div>
+  <footer>Works on iPad, phone and computer · No downloads, just tap and play</footer>
+</body>
+</html>
