@@ -114,9 +114,10 @@
 
 <div class="overlay" id="menu">
   <h1 class="logo">CUBE CLASH</h1>
-  <p class="tagline">⭐ SHOWDOWN ⭐ &nbsp;110 characters · 10 fighters enter… 1 winner leaves!</p>
+  <p class="tagline">⭐ SHOWDOWN ⭐ &nbsp;112 characters · 10 fighters enter… 1 winner leaves!</p>
   <div id="rosterBar">
-    <button class="filterBtn active" data-rarity="all">🌈 ALL 110</button>
+    <button class="filterBtn active" data-rarity="all">🌈 ALL 112</button>
+    <button class="filterBtn" data-rarity="blast">💥 BLAST 2</button>
     <button class="filterBtn" data-rarity="legendary">👑 LEGENDARY 15</button>
     <button class="filterBtn" data-rarity="mythic">🔥 MYTHIC 30</button>
     <button class="filterBtn" data-rarity="epic">💜 EPIC 25</button>
@@ -124,7 +125,7 @@
     <input id="searchBox" type="search" placeholder="🔎 Search characters…">
     <button class="filterBtn" id="randomBtn">🎲 RANDOM</button>
     <span class="filterBtn" id="starsPill">⭐ 0</span>
-    <span class="filterBtn" id="collectionPill">🏆 8/110</span>
+    <span class="filterBtn" id="collectionPill">🏆 8/112</span>
   </div>
   <div id="selectedPanel">
     <div id="selFace">🤖</div>
@@ -215,20 +216,38 @@ const SUPERS = {
   giant:  { label:'Giant Mode',    desc:'grows giant and heals' },
   meteor: { label:'Meteor Rain',   desc:'rains 6 exploding meteors' },
 };
+const TRAITS = {
+  burn:     { label:'🔥 Burn',        desc:'shots set enemies on fire' },
+  frost:    { label:'❄️ Frost',       desc:'shots slow enemies down' },
+  venom:    { label:'☠️ Venom',       desc:'shots poison enemies' },
+  shock:    { label:'⚡ Chain Shock', desc:'hits zap a nearby enemy too' },
+  drain:    { label:'🩸 Drain',       desc:'heals by dealing damage' },
+  blastback:{ label:'💨 Blastback',   desc:'shots knock enemies far back' },
+  crit:     { label:'🎯 Critical',    desc:'20% chance of double damage' },
+  swift:    { label:'👟 Swift Shots', desc:'faster, longer-range shots' },
+  guard:    { label:'🛡️ Guard',       desc:'takes 12% less damage' },
+  regen:    { label:'🌿 Regen',       desc:'heals up much faster' },
+  magnet:   { label:'🧲 Cube Magnet', desc:'power cubes fly to you' },
+  thorns:   { label:'🌵 Thorns',      desc:'attackers hurt themselves' },
+  nova:     { label:'💥 Nova Blast',  desc:'every shot explodes and burns' },
+  void:     { label:'🌌 Void Power',  desc:'critical hits that also drain health' },
+};
 const RARITIES = {
+  blast:     { label:'BLAST',      color:'#ff1744', glow:'#ffea00', power:1.35 },
   legendary: { label:'LEGENDARY',  color:'#ffb300', glow:'#ffd54f', power:1.18 },
   mythic:    { label:'MYTHIC',     color:'#e53935', glow:'#ff8a80', power:1.12 },
   epic:      { label:'EPIC',       color:'#8e24aa', glow:'#ce93d8', power:1.08 },
   superRare: { label:'SUPER RARE', color:'#1e88e5', glow:'#90caf9', power:1.03 },
 };
 const CHARACTER_NAMES = {
+  blast: 'Blast Rex 🦖;Blast Nova 🌟',
   legendary: 'Nova Dragon 🐉;Cosmic Phoenix 🔥;Golden Griffin 🦅;Void Kraken 🦑;Solar Titan ☀️;Lunar Kitsune 🦊;Crystal Golem 💎;Storm Leviathan 🌊;Nebula Unicorn 🦄;Obsidian Panther 🐆;Aurora Serpent 🐍;Quantum Robot 🤖;Inferno Dino 🦖;Celestial Panda 🐼;Omega Knight ⚔️',
   mythic: 'Ninja Nova 🥷;Dino Dash 🦖;Shadow Fox 🦊;Thunder Wolf 🐺;Frost Bear 🐻‍❄️;Magma Turtle 🐢;Sky Falcon 🦅;Jungle Tiger 🐯;Bubble Shark 🦈;Laser Lizard 🦎;Turbo Turtle 🐢;Venom Viper 🐍;Crystal Cat 🐱;Pirate Parrot 🦜;Wizard Owl 🦉;Samurai Frog 🐸;Cyber Monkey 🐵;Ghost Bunny 🐰;Lava Crab 🦀;Ice Penguin 🐧;Desert Scorpion 🦂;Coral Octopus 🐙;Meteor Mouse 🐭;Bamboo Bear 🐼;Neon Jellyfish 🪼;Royal Lion 🦁;Mystic Deer 🦌;Iron Rhino 🦏;Cloud Dragon 🐲;Volcano Bat 🦇',
   epic: 'Bolt Bot 🤖;Blaze Bunny 🐰;Aqua Axolotl 🦎;Robo Raptor 🦖;Disco Duck 🦆;Karate Koala 🐨;Salsa Snake 🐍;Pixel Penguin 🐧;Turbo Toad 🐸;Cupcake Cat 🐱;Astro Ant 🐜;Banana Bandit 🍌;Cactus Cowboy 🌵;Donut Dragon 🍩;Electric Eel ⚡;Firefly Fox 🦊;Glitter Goat 🐐;Hamburger Hero 🍔;Ice Cream Imp 🍦;Jelly Jaguar 🐆;Kiwi Knight 🥝;Lemon Llama 🦙;Marshmallow Moose 🫎;Noodle Ninja 🍜;Popcorn Pirate 🍿',
   superRare: 'Sprout Scout 🌱;Pebble Pal 🪨;Bubble Buddy 🫧;Puddle Pup 🐶;Acorn Ace 🌰;Berry Bear 🫐;Cloud Kitten ☁️;Daisy Dino 🌼;Echo Elf 🧝;Fizzy Frog 🐸;Gumball Goat 🐐;Honey Hamster 🐹;Igloo Iguana 🦎;Jumpy Jelly 🍮;Kite Koala 🪁;Leaf Lemur 🌿;Muffin Mouse 🧁;Nutty Narwhal 🐳;Otter Otter 🦦;Pancake Pig 🥞;Quilt Quokka 🐻;Rainbow Ram 🌈;Snail Surfer 🐌;Taco Tiger 🌮;Umbrella Urchin ☂️;Velvet Vole 🐭;Waffle Wolf 🧇;Yoyo Yak 🪀;Zippy Zebra 🦓;Button Bat 🦇;Clover Cow 🍀;Doodle Deer 🦌;Ember Eel 🔥;Feather Fox 🪶;Ginger Giraffe 🦒;Harbor Hippo 🦛;Inky Octopus 🐙;Jingle Jaguar 🔔;Koala Kicker 🐨;Lucky Lobster 🦞',
 };
-const CLASS_OVERRIDES = { 'Bolt Bot':'blaster', 'Ninja Nova':'twin', 'Dino Dash':'scatter' };
-const SUPER_OVERRIDES = { 'Bolt Bot':'fan', 'Ninja Nova':'dash', 'Dino Dash':'mega' };
+const CLASS_OVERRIDES = { 'Bolt Bot':'blaster', 'Ninja Nova':'twin', 'Dino Dash':'scatter', 'Blast Rex':'cannon', 'Blast Nova':'lobber' };
+const SUPER_OVERRIDES = { 'Bolt Bot':'fan', 'Ninja Nova':'dash', 'Dino Dash':'mega', 'Blast Rex':'mega', 'Blast Nova':'meteor' };
 function seededRand(seed){
   let a = seed >>> 0;
   return function(){
@@ -250,6 +269,9 @@ const charById = {};
       const rng = seededRand(idx*7919 + 12345);
       const classKey = CLASS_OVERRIDES[name] || classKeys[(idx*7 + rarityIdx*3) % classKeys.length];
       const superKey = SUPER_OVERRIDES[name] || superKeys[(idx*5 + rarityIdx) % superKeys.length];
+      const traitKeys = Object.keys(TRAITS).filter(k=>k!=='nova'&&k!=='void');
+      const trait = name==='Blast Rex' ? 'nova' : name==='Blast Nova' ? 'void'
+                  : traitKeys[(idx*5 + rarityIdx*7) % traitKeys.length];
       const base = CLASSES[classKey], power = RARITIES[rarity].power;
       const hue = Math.round((idx * 137.5) % 360);
       const cfg = Object.assign({}, base, {
@@ -257,10 +279,12 @@ const charById = {};
         dmg:   Math.round(base.dmg * power * (0.93 + rng()*0.14) / 5) * 5,
         speed: Math.round(base.speed * (0.96 + rng()*0.08)),
       });
+      if (trait==='swift'){ cfg.bulletSpeed = Math.round(cfg.bulletSpeed*1.18); cfg.range = Math.round(cfg.range*1.15); }
+      if (trait==='nova'){ cfg.splash = Math.max(cfg.splash||0, 80); }
       const ch = { id:name.toLowerCase().replace(/[^a-z0-9]+/g,'-'), name, emoji, rarity,
-        classKey, superKey, cfg,
+        classKey, superKey, trait, cfg,
         color:`hsl(${hue},72%,58%)`, dark:`hsl(${hue},72%,36%)`,
-        weapon:CLASSES[classKey].label, superName:SUPERS[superKey].label };
+        weapon:CLASSES[classKey].label, superName:SUPERS[superKey].label, traitName:TRAITS[trait].label };
       ROSTER.push(ch); charById[ch.id] = ch; idx++;
     });
   });
@@ -268,7 +292,7 @@ const charById = {};
 /* ---------- unlocking: earn Stars by playing ---------- */
 const STARTER_IDS = ['bolt-bot','ninja-nova','dino-dash','sprout-scout',
                      'waffle-wolf','snail-surfer','taco-tiger','rainbow-ram'];
-const UNLOCK_COST = { superRare:20, epic:50, mythic:110, legendary:250 };
+const UNLOCK_COST = { superRare:20, epic:50, mythic:110, legendary:250, blast:5000 };
 let save = { stars:0, unlocked:[...STARTER_IDS], matches:0, wins:0, levels:{} };
 try {
   const raw = localStorage.getItem('cubeClashSave');
@@ -296,7 +320,7 @@ function leveledCfg(ch, level){
   });
 }
 function luckyDrop(){
-  const locked = ROSTER.filter(c => !isUnlocked(c.id));
+  const locked = ROSTER.filter(c => !isUnlocked(c.id) && c.rarity!=='blast');
   if (!locked.length) return null;
   const weights = { superRare:50, epic:30, mythic:15, legendary:5 };
   let total = 0;
@@ -346,13 +370,20 @@ function openWinnerBox(){
 }
 function randomBotCharacter(usedIds){
   const roll = Math.random();
-  const rarity = roll<0.07 ? 'legendary' : roll<0.25 ? 'mythic' : roll<0.55 ? 'epic' : 'superRare';
+  const rarity = roll<0.02 ? 'blast' : roll<0.09 ? 'legendary' : roll<0.27 ? 'mythic' : roll<0.57 ? 'epic' : 'superRare';
   const pool = ROSTER.filter(c => c.rarity===rarity && !usedIds.has(c.id));
   return pool[Math.floor(Math.random()*pool.length)];
 }
 
 /* ---------- map ---------- */
 let walls = [], bushes = [], crates = [];
+const PONDS = [{x:335,y:335,r:118},{x:1265,y:1265,r:118}];
+const TREES = [[150,150],[1450,150],[150,1450],[1450,1450],[800,120],[120,800],[1480,800],[800,1480],
+               [520,240],[1080,240],[520,1360],[1080,1360],[240,520],[1360,1080],[240,1080],[1360,520]]
+              .map(([x,y],i)=>({x,y,r:44+(i%3)*9}));
+const ROCKS = [[620,300,26],[980,1300,30],[300,980,24],[1300,620,28],[560,1240,22],[1040,360,24],[1240,1040,20],[360,560,20]]
+              .map(([x,y,r])=>({x,y,r}));
+const inPond = e => PONDS.some(p=>Math.hypot(e.x-p.x,e.y-p.y)<p.r);
 function makeMap() {
   walls = [
     {x:760,y:300,w:80,h:220},{x:760,y:1080,w:80,h:220},
@@ -461,6 +492,7 @@ function makeEntity(ch, x, y, isPlayer){
     hp:h.hp, maxHp:h.hp, mvx:0, mvy:0, aim:rand(0,TAU), ammo:3, reloadT:0, fireT:0,
     cubes:0, kills:0, super:0, alive:true, lastShot:-99, lastHurt:-99, hitFlash:0,
     dashT:0, dashX:0, dashY:0, poisonT:0, shieldT:0, boostT:0, giantT:0,
+    burnT:0, burnDps:0, burnSrc:null, venomT:0, venomDps:0, venomSrc:null, slowT:0, animT:rand(0,TAU),
     ai:{ think:rand(0,0.2), tx:x, ty:y, enemy:null, crate:null, strafe:1, err:rand(0.13,0.26),
          aggro:rand(0.5,1), react:rand(0.35,0.8), seenT:0,
          stuckT:0, lastX:x, lastY:y, detourT:0, detourX:0, detourY:0 } };
@@ -567,8 +599,35 @@ function burst(x,y,n,color,speed,life){
     particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rand(life*0.5,life),maxLife:life,color,r:rand(2.5,5.5)});
   }
 }
-function damage(target, amount, attacker, knockAngle, knock){
+function damage(target, amount, attacker, knockAngle, knock, opts){
   if (!target.alive) return;
+  const noTrait = opts && opts.noTrait;
+  if (!noTrait && attacker && attacker.alive && attacker!==target){
+    const tr = attacker.char.trait;
+    if ((tr==='crit' || tr==='void') && Math.random()<0.20){
+      amount *= 1.8;
+      floaters.push({x:target.x,y:target.y-52,text:'🎯 CRIT!',life:0.8,color:'#ffd54f'});
+    }
+    if (tr==='blastback') knock = (knock||0) + 340;
+    if (tr==='burn' || tr==='nova'){ target.burnT=3; target.burnDps=attacker.cfg.dmg*0.28; target.burnSrc=attacker; }
+    if (tr==='venom'){ target.venomT=4; target.venomDps=attacker.cfg.dmg*0.20; target.venomSrc=attacker; }
+    if (tr==='frost') target.slowT = 1.3;
+    if (tr==='drain' || tr==='void')
+      attacker.hp = Math.min(attacker.maxHp, attacker.hp + amount*0.18);
+    if (tr==='shock'){
+      let near=null, nd=190;
+      for (const o of entities){
+        if (!o.alive || o===target || o===attacker) continue;
+        const d=dist(target,o); if (d<nd){ nd=d; near=o; }
+      }
+      if (near){
+        floaters.push({x:near.x,y:near.y-48,text:'⚡',life:0.6,color:'#ffee58'});
+        burst(near.x,near.y,8,'#ffee58',170,0.3);
+        damage(near, amount*0.4, attacker, angleTo(target,near), 80, {noTrait:true});
+      }
+    }
+  }
+  if (target.char.trait==='guard' && attacker) amount *= 0.88;
   // bots wear each other down slowly, so the match lasts long enough to enjoy
   if (attacker && !attacker.isPlayer && !target.isPlayer) amount *= 0.5;
   if (attacker && !attacker.isPlayer && target.isPlayer) amount *= 0.85;
@@ -585,6 +644,8 @@ function damage(target, amount, attacker, knockAngle, knock){
     life:0.7, color: target.isPlayer ? '#ff8a80' : '#ffffff'});
   burst(target.x, target.y, 5, '#ffffff', 150, 0.25);
   if (target.isPlayer){ shake = Math.max(shake, 5); beep(140,0.12,'sawtooth',0.05,-60); }
+  if (!noTrait && attacker && attacker.alive && attacker!==target && target.char.trait==='thorns')
+    damage(attacker, amount*0.12, target, angleTo(target,attacker), 0, {noTrait:true});
   if (target.hp <= 0) kill(target, attacker);
 }
 function kill(target, attacker){
@@ -629,7 +690,7 @@ function showEnd(){
     (best ? ` &nbsp;·&nbsp; ⭐ Best finish: #${best}` : '') +
     `<br>⭐ +${endInfo.earned} Stars earned! &nbsp;(you have ${save.stars})` +
     (endInfo.box ? '' : '<br>🎁 Win a match to earn a Mystery Box!') +
-    `<br>🏆 Collection: ${save.unlocked.length}/110 characters`;
+    `<br>🏆 Collection: ${save.unlocked.length}/${ROSTER.length} characters`;
   document.getElementById('boxBtn').style.display = endInfo.box ? '' : 'none';
   document.getElementById('boxReveal').textContent = '';
   document.getElementById('end').classList.remove('hidden');
@@ -755,7 +816,7 @@ function botAct(e, dt, zone){
   }
 }
 function moveEntity(e, mx, my, dt, speedMul){
-  const sp = e.cfg.speed * (speedMul || 1) * (e.boostT>0 ? 1.45 : 1);
+  const sp = e.cfg.speed * (speedMul || 1) * (e.boostT>0 ? 1.45 : 1) * (e.slowT>0 ? 0.62 : 1) * (inPond(e) ? 0.74 : 1);
   if (e.dashT > 0){
     e.dashT -= dt;
     e.mvx = e.dashX; e.mvy = e.dashY;
@@ -851,14 +912,21 @@ function update(dt){
     e.fireT = Math.max(0, e.fireT-dt);
     e.hitFlash = Math.max(0, e.hitFlash-dt);
     e.shieldT = Math.max(0, e.shieldT-dt);
+    e.slowT = Math.max(0, e.slowT-dt);
+    e.animT += dt * (Math.hypot(e.mvx,e.mvy)>20 ? 11 : 2.5);
+    if (e.burnT>0){ e.burnT-=dt; if (Math.random()<dt*14) burst(e.x+rand(-14,14),e.y-rand(0,22),1,'#ff9100',60,0.35);
+      damage(e, e.burnDps*dt, e.burnSrc, 0, 0, {noTrait:true}); if(!e.alive) continue; }
+    if (e.venomT>0){ e.venomT-=dt; if (Math.random()<dt*10) burst(e.x+rand(-14,14),e.y-rand(0,22),1,'#76ff03',50,0.35);
+      damage(e, e.venomDps*dt, e.venomSrc, 0, 0, {noTrait:true}); if(!e.alive) continue; }
     e.boostT = Math.max(0, e.boostT-dt);
     if (e.giantT > 0){ e.giantT -= dt; if (e.giantT<=0) e.r = 23; }
     if (e.ammo < 3){
       e.reloadT += dt;
       if (e.reloadT >= e.cfg.reload){ e.reloadT = 0; e.ammo++; }
     }
-    if (matchTime - e.lastHurt > 4 && e.hp < e.maxHp)
-      e.hp = Math.min(e.maxHp, e.hp + e.maxHp*0.09*dt);
+    const regenDelay = e.char.trait==='regen' ? 1.6 : 4;
+    if (matchTime - e.lastHurt > regenDelay && e.hp < e.maxHp)
+      e.hp = Math.min(e.maxHp, e.hp + e.maxHp*(e.char.trait==='regen'?0.15:0.09)*dt);
     // poison gas
     if (Math.hypot(e.x-zone.x, e.y-zone.y) > zone.r){
       e.poisonT += dt;
@@ -915,6 +983,11 @@ function update(dt){
   // pickups
   for (const p of pickups){
     p.bob += dt*4;
+    for (const e of entities){ // cube magnet trait
+      if (!e.alive || e.char.trait!=='magnet') continue;
+      const d = dist(e,p);
+      if (d < 180 && d > 4){ p.x += (e.x-p.x)/d*340*dt; p.y += (e.y-p.y)/d*340*dt; }
+    }
     for (const e of entities){
       if (!e.alive) continue;
       if (dist(e,p) < e.r+20){
@@ -959,22 +1032,41 @@ function roundRect(x,y,w,h,r){
 }
 function drawEntity(e){
   const hidden = inBush(e);
+  const moving = Math.hypot(e.mvx,e.mvy) > 25;
+  const bob = moving ? Math.abs(Math.sin(e.animT))*4.5 : Math.sin(e.animT)*1.2;
   ctx.save();
-  ctx.translate(e.x, e.y);
+  ctx.translate(e.x, e.y - bob);
+  if (moving) ctx.rotate(Math.sin(e.animT)*0.055);
   if (e.isPlayer && hidden) ctx.globalAlpha = 0.75;
+  // little feet stepping
+  if (moving){
+    ctx.fillStyle='rgba(38,50,56,.85)';
+    const step = Math.sin(e.animT)*9;
+    ctx.beginPath(); ctx.ellipse(-10, e.r*0.82+step*0.35, 7, 5, 0, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(10, e.r*0.82-step*0.35, 7, 5, 0, 0, TAU); ctx.fill();
+  }
   // shadow
   ctx.fillStyle = 'rgba(0,0,0,.25)';
   ctx.beginPath(); ctx.ellipse(0, e.r*0.85, e.r*0.9, e.r*0.38, 0, 0, TAU); ctx.fill();
   // gun / weapon toward aim
   ctx.save(); ctx.rotate(e.aim);
+  const recoil = Math.max(0, 1-(matchTime-e.lastShot)*9)*6;
+  ctx.translate(-recoil,0);
   ctx.fillStyle = '#37474f';
   roundRect(e.r*0.5, -6, 26, 12, 5); ctx.fill();
+  if (matchTime-e.lastShot < 0.055){ // muzzle flash
+    ctx.fillStyle='rgba(255,213,79,.95)';
+    ctx.beginPath(); ctx.arc(e.r*0.5+31,0,10,0,TAU); ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.95)';
+    ctx.beginPath(); ctx.arc(e.r*0.5+31,0,5,0,TAU); ctx.fill();
+  }
   ctx.fillStyle = '#ffd54f'; ctx.beginPath(); ctx.arc(e.r*0.5+26, 0, 4.5, 0, TAU); ctx.fill();
   ctx.restore();
   // body
   const grad = ctx.createRadialGradient(-8,-10,6, 0,0,e.r+4);
   grad.addColorStop(0,'#ffffff'); grad.addColorStop(0.25, e.color); grad.addColorStop(1, e.dark);
-  ctx.fillStyle = e.hitFlash>0 ? '#ffffff' : grad;
+  ctx.fillStyle = e.hitFlash>0 ? '#ffffff'
+    : e.burnT>0 ? '#ff7043' : e.slowT>0 ? '#81d4fa' : e.venomT>0 ? '#aed581' : grad;
   ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 3.5;
   ctx.beginPath(); ctx.arc(0,0,e.r,0,TAU); ctx.fill(); ctx.stroke();
   // rarity ring + emoji face
@@ -1016,13 +1108,61 @@ function draw(){
   const shX = shake?rand(-shake,shake):0, shY = shake?rand(-shake,shake):0;
   const ox = VW/2 - cam.x + shX, oy = VH/2 - cam.y + shY;
   ctx.save(); ctx.translate(ox,oy);
-  // grass checker
+  // textured grass with mowing stripes
   const tile = 100;
   const x0 = Math.max(0, Math.floor((cam.x-VW/2)/tile)*tile), x1 = Math.min(WORLD, cam.x+VW/2+tile);
   const y0 = Math.max(0, Math.floor((cam.y-VH/2)/tile)*tile), y1 = Math.min(WORLD, cam.y+VH/2+tile);
   for (let x=x0;x<x1;x+=tile) for (let y=y0;y<y1;y+=tile){
     ctx.fillStyle = ((x+y)/tile)%2===0 ? '#43a047' : '#3d9142';
     ctx.fillRect(x,y,tile,tile);
+    // deterministic grass tufts, dirt speckles and tiny flowers
+    for (let i=0;i<7;i++){
+      const seed = Math.sin((x*3.1+y*7.7+i*131.3))*43758.5453;
+      const fx = seed-Math.floor(seed);
+      const seed2 = Math.sin((y*5.3+x*1.7+i*57.9))*24634.63;
+      const fy = seed2-Math.floor(seed2);
+      const gx = x+8+fx*84, gy = y+8+fy*84;
+      if (i<4){ ctx.strokeStyle='rgba(27,94,32,.55)'; ctx.lineWidth=2;
+        ctx.beginPath(); ctx.moveTo(gx,gy); ctx.lineTo(gx-3,gy-8);
+        ctx.moveTo(gx+3,gy); ctx.lineTo(gx+5,gy-9); ctx.stroke(); }
+      else if (i<6){ ctx.fillStyle='rgba(121,85,72,.35)';
+        ctx.beginPath(); ctx.ellipse(gx,gy,7,4,fx*3,0,TAU); ctx.fill(); }
+      else { ctx.fillStyle=['#fff59d','#f8bbd0','#ffffff'][i%3];
+        ctx.beginPath(); ctx.arc(gx,gy,3,0,TAU); ctx.fill(); }
+    }
+  }
+  // worn dirt arena in the middle + paths
+  ctx.fillStyle='rgba(161,136,127,.5)';
+  ctx.beginPath(); ctx.ellipse(800,800,330,330,0,0,TAU); ctx.fill();
+  ctx.fillStyle='rgba(141,110,99,.35)';
+  ctx.beginPath(); ctx.ellipse(800,800,250,250,0,0,TAU); ctx.fill();
+  ctx.fillRect(760,0,80,WORLD); ctx.fillRect(0,760,WORLD,80);
+  // ponds with ripples
+  for (const pond of PONDS){
+    const pg = ctx.createRadialGradient(pond.x-30,pond.y-30,20,pond.x,pond.y,pond.r);
+    pg.addColorStop(0,'#81d4fa'); pg.addColorStop(0.7,'#29b6f6'); pg.addColorStop(1,'#0277bd');
+    ctx.fillStyle=pg;
+    ctx.beginPath(); ctx.ellipse(pond.x,pond.y,pond.r,pond.r*0.82,0.4,0,TAU); ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=2.5;
+    for (let i=0;i<3;i++){
+      const rr = ((matchTime*26+i*38)%105);
+      ctx.globalAlpha = 0.5*(1-rr/105);
+      ctx.beginPath(); ctx.ellipse(pond.x,pond.y,rr,rr*0.82,0.4,0,TAU); ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+  }
+  // rocks
+  for (const rock of ROCKS){
+    ctx.fillStyle='rgba(0,0,0,.25)';
+    ctx.beginPath(); ctx.ellipse(rock.x+4,rock.y+rock.r*0.7,rock.r,rock.r*0.4,0,0,TAU); ctx.fill();
+    ctx.fillStyle='#90a4ae'; ctx.strokeStyle='#546e7a'; ctx.lineWidth=3;
+    ctx.beginPath();
+    for (let i=0;i<7;i++){ const a=i/7*TAU, rr=rock.r*(0.78+((i*37)%10)/38);
+      const px=rock.x+Math.cos(a)*rr, py=rock.y+Math.sin(a)*rr*0.85;
+      i?ctx.lineTo(px,py):ctx.moveTo(px,py); }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,.35)';
+    ctx.beginPath(); ctx.ellipse(rock.x-rock.r*0.3,rock.y-rock.r*0.35,rock.r*0.4,rock.r*0.22,-0.5,0,TAU); ctx.fill();
   }
   ctx.strokeStyle = '#1b4d2a'; ctx.lineWidth = 10; ctx.strokeRect(0,0,WORLD,WORLD);
   // bush bases
@@ -1084,6 +1224,20 @@ function draw(){
       ctx.beginPath(); ctx.arc(b.x+14+fx*(b.w-28), b.y+12+fy*(b.h-24), 11, 0, TAU); ctx.fill();
     }
   }
+  // tree canopies (drawn over fighters for depth)
+  for (const tree of TREES){
+    ctx.fillStyle='rgba(0,0,0,.28)';
+    ctx.beginPath(); ctx.ellipse(tree.x+10,tree.y+tree.r*0.75,tree.r*0.95,tree.r*0.4,0,0,TAU); ctx.fill();
+    ctx.fillStyle='#5d4037';
+    ctx.beginPath(); ctx.ellipse(tree.x,tree.y+tree.r*0.55,9,15,0,0,TAU); ctx.fill();
+    const layers=[[0,0,1,'#2e7d32'],[-0.35,-0.25,0.72,'#388e3c'],[0.35,-0.2,0.68,'#43a047'],[0,-0.45,0.55,'#66bb6a']];
+    for (const [lx,ly,lr,col] of layers){
+      ctx.fillStyle=col;
+      ctx.beginPath(); ctx.arc(tree.x+lx*tree.r,tree.y+ly*tree.r,tree.r*lr,0,TAU); ctx.fill();
+    }
+    ctx.fillStyle='rgba(255,255,255,.20)';
+    ctx.beginPath(); ctx.arc(tree.x-tree.r*0.3,tree.y-tree.r*0.55,tree.r*0.34,0,TAU); ctx.fill();
+  }
   if (player.alive && inBush(player)){
     ctx.font='900 15px ui-rounded, system-ui'; ctx.textAlign='center';
     ctx.lineWidth=4; ctx.strokeStyle='rgba(0,0,0,.6)';
@@ -1124,6 +1278,10 @@ function draw(){
 }
 function drawScreenHud(zone){
   if (state==='menu') return;
+  const vg = ctx.createRadialGradient(VW/2,VH/2,Math.min(VW,VH)*0.42,VW/2,VH/2,Math.max(VW,VH)*0.78);
+  vg.addColorStop(0,'rgba(255,248,225,0.06)');
+  vg.addColorStop(1,'rgba(10,20,12,0.34)');
+  ctx.fillStyle=vg; ctx.fillRect(0,0,VW,VH);
   // kill feed
   ctx.font='800 14px ui-rounded, system-ui'; ctx.textAlign='left';
   feed.forEach((f,i)=>{
@@ -1207,7 +1365,8 @@ function selectCharacter(id){
   rarEl.style.color = rar.glow;
   const lvl = charLevel(ch.id), eff = leveledCfg(ch, lvl);
   document.getElementById('selDesc').textContent =
-    '⬆️ Level ' + lvl + (lvl>=MAX_LEVEL?' (MAX!)':'') + ' · ' + ch.weapon +
+    '⬆️ Level ' + lvl + (lvl>=MAX_LEVEL?' (MAX!)':'') + ' · ' + ch.traitName +
+    ' (' + TRAITS[ch.trait].desc + ') · ' + ch.weapon +
     ' · ⭐ ' + ch.superName + ': ' + SUPERS[ch.superKey].desc;
   document.getElementById('statHp').style.width  = clamp(eff.hp/7000*100,6,100)+'%';
   document.getElementById('statDmg').style.width = clamp(eff.dmg*eff.pellets/1300*100,6,100)+'%';
@@ -1226,7 +1385,7 @@ function selectCharacter(id){
     : '🔒 Need ⭐' + cost + ' (you have ' + save.stars + ')';
   document.getElementById('starsPill').textContent = '⭐ ' + save.stars;
   document.getElementById('collectionPill').textContent =
-    '🏆 ' + save.unlocked.length + '/110';
+    '🏆 ' + save.unlocked.length + '/' + ROSTER.length;
 }
 function unlockSelected(){
   const ch = charById[selectedCharId];
@@ -1245,7 +1404,7 @@ function renderRoster(){
   grid.innerHTML = '';
   for (const ch of ROSTER){
     if (rosterFilter!=='all' && ch.rarity!==rosterFilter) continue;
-    if (q && !(ch.name+' '+ch.weapon+' '+RARITIES[ch.rarity].label).toLowerCase().includes(q)) continue;
+    if (q && !(ch.name+' '+ch.weapon+' '+ch.traitName+' '+RARITIES[ch.rarity].label).toLowerCase().includes(q)) continue;
     const rar = RARITIES[ch.rarity];
     const card = document.createElement('button');
     const locked = !isUnlocked(ch.id);
@@ -1257,7 +1416,7 @@ function renderRoster(){
       '<div class="cname">'+ch.name+'</div>' +
       '<div class="crarity" style="color:'+rar.glow+'">'+rar.label+'</div>' +
       (locked ? '<div class="clock">🔒 ⭐'+UNLOCK_COST[ch.rarity]+'</div>'
-              : '<div class="clevel">⬆️ Lv ' + charLevel(ch.id) + '</div>');
+              : '<div class="clevel">⬆️ Lv ' + charLevel(ch.id) + ' · ' + ch.traitName.split(' ')[0] + '</div>');
     card.addEventListener('click', () => { selectCharacter(ch.id); beep(760,0.07,'square',0.04); });
     grid.appendChild(card);
   }
