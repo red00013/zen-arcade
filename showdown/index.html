@@ -43,6 +43,35 @@
   .heroCard h2 { margin:4px 0 2px; font-size:27px; font-weight:900; text-shadow:0 3px 0 rgba(0,0,0,.3); }
   .heroCard p { margin:2px 0; font-weight:700; font-size:15px; opacity:.95; }
   .heroCard .super { color:#ffe082; }
+  #menu { justify-content:flex-start; overflow-y:auto; padding-top:calc(18px + env(safe-area-inset-top)); }
+  #rosterBar { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; align-items:center; max-width:980px; }
+  .filterBtn { font-family:inherit; font-weight:900; font-size:15px; color:#fff; cursor:pointer;
+    border:3px solid rgba(255,255,255,.55); border-radius:999px; padding:7px 15px; background:rgba(0,0,0,.32); }
+  .filterBtn.active { background:#ffd54f; color:#4e2c00; border-color:#fff; }
+  #searchBox { font-family:inherit; font-weight:800; font-size:16px; border-radius:999px; border:3px solid #fff;
+    padding:8px 16px; width:min(240px,70vw); outline:none; }
+  #selectedPanel { position:sticky; top:6px; z-index:3; display:flex; gap:16px; align-items:center;
+    flex-wrap:wrap; justify-content:center; background:rgba(16,24,20,.88); border:4px solid #fff;
+    border-radius:24px; padding:12px 20px; max-width:980px; width:100%; box-shadow:0 8px 24px rgba(0,0,0,.45); }
+  #selFace { font-size:64px; line-height:1; filter:drop-shadow(0 5px 0 rgba(0,0,0,.3)); }
+  #selInfo { text-align:left; min-width:min(320px,80vw); }
+  #selName { font-size:30px; font-weight:900; line-height:1.05; text-shadow:0 3px 0 rgba(0,0,0,.35); }
+  #selRarity { font-weight:900; letter-spacing:1.5px; font-size:14px; }
+  #selDesc { font-weight:700; font-size:15px; opacity:.95; margin-top:2px; }
+  .statRow { display:flex; align-items:center; gap:8px; font-size:12px; font-weight:900; margin-top:3px; }
+  .statRow span { width:52px; text-align:right; }
+  .statBar { flex:1; height:10px; background:rgba(255,255,255,.22); border-radius:5px; overflow:hidden; }
+  .statBar i { display:block; height:100%; border-radius:5px; background:linear-gradient(90deg,#69f0ae,#ffd54f); }
+  #rosterGrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); gap:10px;
+    width:100%; max-width:980px; padding-bottom:8px; }
+  .charCard { font-family:inherit; color:#fff; cursor:pointer; border-radius:18px; padding:10px 4px 8px;
+    border:4px solid rgba(255,255,255,.35); box-shadow:0 5px 0 rgba(0,0,0,.35); transition:transform .1s; }
+  .charCard:active { transform:scale(.95); }
+  .charCard.selected { border-color:#ffd54f; box-shadow:0 0 0 3px #fff, 0 0 22px rgba(255,213,79,.9); transform:scale(1.05); }
+  .charCard .face { font-size:42px; line-height:1.15; }
+  .charCard .cname { font-weight:900; font-size:13.5px; line-height:1.15; min-height:31px;
+    display:flex; align-items:center; justify-content:center; text-shadow:0 2px 0 rgba(0,0,0,.35); }
+  .charCard .crarity { font-weight:900; font-size:10.5px; letter-spacing:1px; }
   .howto { max-width:640px; background:rgba(0,0,0,.28); border-radius:18px; padding:10px 18px;
     font-weight:700; font-size:15px; line-height:1.45; }
   .bigBtn { font-family:inherit; font-size:24px; font-weight:900; color:#4e2c00; cursor:pointer;
@@ -72,24 +101,29 @@
 
 <div class="overlay" id="menu">
   <h1 class="logo">CUBE CLASH</h1>
-  <p class="tagline">⭐ SHOWDOWN ⭐ &nbsp;10 fighters enter… 1 winner leaves!</p>
-  <div class="heroes">
-    <button class="heroCard" data-hero="bolt" style="background:linear-gradient(#42a5f5,#1565c0)">
-      <div class="face">🤖</div><h2>BOLT BOT</h2>
-      <p>Balanced blaster. Good at everything!</p>
-      <p class="super">⭐ Super: Star Blast fan</p>
-    </button>
-    <button class="heroCard" data-hero="nova" style="background:linear-gradient(#ab47bc,#6a1b9a)">
-      <div class="face">🥷</div><h2>NINJA NOVA</h2>
-      <p>Super fast, throws double shurikens.</p>
-      <p class="super">⭐ Super: Dash + shuriken ring</p>
-    </button>
-    <button class="heroCard" data-hero="dino" style="background:linear-gradient(#66bb6a,#2e7d32)">
-      <div class="face">🦖</div><h2>DINO DASH</h2>
-      <p>Tough and tanky, sprays 4 pellets.</p>
-      <p class="super">⭐ Super: Mega chomp blast</p>
-    </button>
+  <p class="tagline">⭐ SHOWDOWN ⭐ &nbsp;110 characters · 10 fighters enter… 1 winner leaves!</p>
+  <div id="rosterBar">
+    <button class="filterBtn active" data-rarity="all">🌈 ALL 110</button>
+    <button class="filterBtn" data-rarity="legendary">👑 LEGENDARY 15</button>
+    <button class="filterBtn" data-rarity="mythic">🔥 MYTHIC 30</button>
+    <button class="filterBtn" data-rarity="epic">💜 EPIC 25</button>
+    <button class="filterBtn" data-rarity="superRare">💙 SUPER RARE 40</button>
+    <input id="searchBox" type="search" placeholder="🔎 Search characters…">
+    <button class="filterBtn" id="randomBtn">🎲 RANDOM</button>
   </div>
+  <div id="selectedPanel">
+    <div id="selFace">🤖</div>
+    <div id="selInfo">
+      <div id="selName">Bolt Bot</div>
+      <div id="selRarity">EPIC</div>
+      <div id="selDesc"></div>
+      <div class="statRow"><span>❤️ HP</span><div class="statBar"><i id="statHp"></i></div></div>
+      <div class="statRow"><span>💥 DMG</span><div class="statBar"><i id="statDmg"></i></div></div>
+      <div class="statRow"><span>👟 SPEED</span><div class="statBar"><i id="statSpd"></i></div></div>
+    </div>
+    <button class="bigBtn" id="playBtn">▶ PLAY</button>
+  </div>
+  <div id="rosterGrid"></div>
   <div class="howto">
     💥 Smash crates to get <b>power cubes</b> — each one makes you stronger!<br>
     🌿 Hide in bushes. ☠️ Stay out of the poison gas as it shrinks!<br>
@@ -101,7 +135,7 @@
   <h1 class="logo" id="endTitle">🏆 YOU WIN!</h1>
   <div id="endStats"></div>
   <button class="bigBtn" id="againBtn">▶ PLAY AGAIN</button>
-  <button class="ghostBtn" id="heroBtn">Change hero</button>
+  <button class="ghostBtn" id="heroBtn">Change character</button>
 </div>
 
 <div class="overlay hidden" id="paused">
@@ -135,16 +169,89 @@ const angleTo = (a,b) => Math.atan2(b.y-a.y, b.x-a.x);
 function angleDiff(a,b){ let d=(a-b)%TAU; if(d>Math.PI)d-=TAU; if(d<-Math.PI)d+=TAU; return d; }
 
 const WORLD = 1600;
-const HEROES = {
-  bolt: { name:'Bolt Bot',   hp:4100, speed:235, dmg:460, pellets:1, spread:0.02, range:440,
-          bulletSpeed:920, fireRate:0.30, reload:0.95, color:'#42a5f5', dark:'#1565c0' },
-  nova: { name:'Ninja Nova', hp:3500, speed:272, dmg:300, pellets:2, spread:0.07, range:400,
-          bulletSpeed:1000, fireRate:0.26, reload:0.80, color:'#ab47bc', dark:'#6a1b9a' },
-  dino: { name:'Dino Dash',  hp:5100, speed:208, dmg:230, pellets:4, spread:0.30, range:340,
-          bulletSpeed:800, fireRate:0.42, reload:1.10, color:'#66bb6a', dark:'#2e7d32' },
+/* ---------- 110 characters ----------
+   15 Legendary · 30 Mythic · 25 Epic · 40 Super Rare.
+   Every character has its own name, face, colors, weapon
+   class, Super, and slightly different stats. Rarity gives
+   a small power boost — skill still wins matches!        */
+const CLASSES = {
+  blaster:  { label:'Blaster',       hp:4100, speed:238, dmg:470, pellets:1, spread:0.02, range:450, bulletSpeed:920,  fireRate:0.30, reload:0.95, bulletR:7 },
+  twin:     { label:'Double Shot',   hp:3500, speed:268, dmg:300, pellets:2, spread:0.07, range:410, bulletSpeed:1000, fireRate:0.26, reload:0.80, bulletR:6 },
+  scatter:  { label:'Scatter Shot',  hp:5100, speed:212, dmg:235, pellets:4, spread:0.30, range:350, bulletSpeed:800,  fireRate:0.42, reload:1.10, bulletR:6 },
+  sniper:   { label:'Sniper',        hp:3300, speed:242, dmg:980, pellets:1, spread:0.00, range:620, bulletSpeed:1250, fireRate:0.62, reload:1.35, bulletR:6, pierce:true },
+  burst:    { label:'Triple Burst',  hp:3800, speed:250, dmg:260, pellets:3, spread:0.05, range:430, bulletSpeed:980,  fireRate:0.38, reload:1.00, bulletR:6 },
+  lobber:   { label:'Bomb Lobber',   hp:3900, speed:232, dmg:620, pellets:1, spread:0.02, range:430, bulletSpeed:720,  fireRate:0.55, reload:1.25, bulletR:10, splash:95 },
+  spray:    { label:'Spray Shot',    hp:4300, speed:228, dmg:165, pellets:6, spread:0.42, range:320, bulletSpeed:760,  fireRate:0.46, reload:1.15, bulletR:5 },
+  rapid:    { label:'Rapid Fire',    hp:3600, speed:260, dmg:240, pellets:1, spread:0.04, range:400, bulletSpeed:1050, fireRate:0.17, reload:0.65, bulletR:5 },
+  cannon:   { label:'Cannon',        hp:4600, speed:218, dmg:780, pellets:1, spread:0.01, range:460, bulletSpeed:820,  fireRate:0.58, reload:1.30, bulletR:11, splash:65 },
+  shuriken: { label:'Shuriken Fan',  hp:3700, speed:262, dmg:330, pellets:3, spread:0.16, range:420, bulletSpeed:980,  fireRate:0.34, reload:0.95, bulletR:6, pierce:true },
 };
-const BOT_NAMES = ['Pip','Ziggy','Mochi','Turbo','Pickle','Noodle','Bubbles','Rocket','Waffle','Gizmo','Pepper','Sprout'];
-const BOT_COLORS = ['#ef5350','#ffa726','#ffee58','#26c6da','#ec407a','#7e57c2','#9ccc65','#ff7043','#5c6bc0'];
+const SUPERS = {
+  fan:    { label:'Star Fan',      desc:'a fan of 7 star blasts' },
+  ring:   { label:'Star Ring',     desc:'blasts in every direction' },
+  dash:   { label:'Dash Blast',    desc:'dashes forward with a star ring' },
+  mega:   { label:'Mega Blast',    desc:'one HUGE exploding blast' },
+  shield: { label:'Bubble Shield', desc:'heals inside an unbreakable bubble' },
+  boost:  { label:'Turbo Boost',   desc:'super speed and instant reload' },
+  giant:  { label:'Giant Mode',    desc:'grows giant and heals' },
+  meteor: { label:'Meteor Rain',   desc:'rains 6 exploding meteors' },
+};
+const RARITIES = {
+  legendary: { label:'LEGENDARY',  color:'#ffb300', glow:'#ffd54f', power:1.18 },
+  mythic:    { label:'MYTHIC',     color:'#e53935', glow:'#ff8a80', power:1.12 },
+  epic:      { label:'EPIC',       color:'#8e24aa', glow:'#ce93d8', power:1.08 },
+  superRare: { label:'SUPER RARE', color:'#1e88e5', glow:'#90caf9', power:1.03 },
+};
+const CHARACTER_NAMES = {
+  legendary: 'Nova Dragon 🐉;Cosmic Phoenix 🔥;Golden Griffin 🦅;Void Kraken 🦑;Solar Titan ☀️;Lunar Kitsune 🦊;Crystal Golem 💎;Storm Leviathan 🌊;Nebula Unicorn 🦄;Obsidian Panther 🐆;Aurora Serpent 🐍;Quantum Robot 🤖;Inferno Dino 🦖;Celestial Panda 🐼;Omega Knight ⚔️',
+  mythic: 'Ninja Nova 🥷;Dino Dash 🦖;Shadow Fox 🦊;Thunder Wolf 🐺;Frost Bear 🐻‍❄️;Magma Turtle 🐢;Sky Falcon 🦅;Jungle Tiger 🐯;Bubble Shark 🦈;Laser Lizard 🦎;Turbo Turtle 🐢;Venom Viper 🐍;Crystal Cat 🐱;Pirate Parrot 🦜;Wizard Owl 🦉;Samurai Frog 🐸;Cyber Monkey 🐵;Ghost Bunny 🐰;Lava Crab 🦀;Ice Penguin 🐧;Desert Scorpion 🦂;Coral Octopus 🐙;Meteor Mouse 🐭;Bamboo Bear 🐼;Neon Jellyfish 🪼;Royal Lion 🦁;Mystic Deer 🦌;Iron Rhino 🦏;Cloud Dragon 🐲;Volcano Bat 🦇',
+  epic: 'Bolt Bot 🤖;Blaze Bunny 🐰;Aqua Axolotl 🦎;Robo Raptor 🦖;Disco Duck 🦆;Karate Koala 🐨;Salsa Snake 🐍;Pixel Penguin 🐧;Turbo Toad 🐸;Cupcake Cat 🐱;Astro Ant 🐜;Banana Bandit 🍌;Cactus Cowboy 🌵;Donut Dragon 🍩;Electric Eel ⚡;Firefly Fox 🦊;Glitter Goat 🐐;Hamburger Hero 🍔;Ice Cream Imp 🍦;Jelly Jaguar 🐆;Kiwi Knight 🥝;Lemon Llama 🦙;Marshmallow Moose 🫎;Noodle Ninja 🍜;Popcorn Pirate 🍿',
+  superRare: 'Sprout Scout 🌱;Pebble Pal 🪨;Bubble Buddy 🫧;Puddle Pup 🐶;Acorn Ace 🌰;Berry Bear 🫐;Cloud Kitten ☁️;Daisy Dino 🌼;Echo Elf 🧝;Fizzy Frog 🐸;Gumball Goat 🐐;Honey Hamster 🐹;Igloo Iguana 🦎;Jumpy Jelly 🍮;Kite Koala 🪁;Leaf Lemur 🌿;Muffin Mouse 🧁;Nutty Narwhal 🐳;Otter Otter 🦦;Pancake Pig 🥞;Quilt Quokka 🐻;Rainbow Ram 🌈;Snail Surfer 🐌;Taco Tiger 🌮;Umbrella Urchin ☂️;Velvet Vole 🐭;Waffle Wolf 🧇;Yoyo Yak 🪀;Zippy Zebra 🦓;Button Bat 🦇;Clover Cow 🍀;Doodle Deer 🦌;Ember Eel 🔥;Feather Fox 🪶;Ginger Giraffe 🦒;Harbor Hippo 🦛;Inky Octopus 🐙;Jingle Jaguar 🔔;Koala Kicker 🐨;Lucky Lobster 🦞',
+};
+const CLASS_OVERRIDES = { 'Bolt Bot':'blaster', 'Ninja Nova':'twin', 'Dino Dash':'scatter' };
+const SUPER_OVERRIDES = { 'Bolt Bot':'fan', 'Ninja Nova':'dash', 'Dino Dash':'mega' };
+function seededRand(seed){
+  let a = seed >>> 0;
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const ROSTER = [];
+const charById = {};
+{
+  const classKeys = Object.keys(CLASSES), superKeys = Object.keys(SUPERS);
+  let idx = 0;
+  Object.keys(RARITIES).forEach((rarity, rarityIdx) => {
+    CHARACTER_NAMES[rarity].split(';').forEach(entry => {
+      const parts = entry.trim().split(' ');
+      const emoji = parts.pop(), name = parts.join(' ');
+      const rng = seededRand(idx*7919 + 12345);
+      const classKey = CLASS_OVERRIDES[name] || classKeys[(idx*7 + rarityIdx*3) % classKeys.length];
+      const superKey = SUPER_OVERRIDES[name] || superKeys[(idx*5 + rarityIdx) % superKeys.length];
+      const base = CLASSES[classKey], power = RARITIES[rarity].power;
+      const hue = Math.round((idx * 137.5) % 360);
+      const cfg = Object.assign({}, base, {
+        hp:    Math.round(base.hp * power * (0.93 + rng()*0.14) / 10) * 10,
+        dmg:   Math.round(base.dmg * power * (0.93 + rng()*0.14) / 5) * 5,
+        speed: Math.round(base.speed * (0.96 + rng()*0.08)),
+      });
+      const ch = { id:name.toLowerCase().replace(/[^a-z0-9]+/g,'-'), name, emoji, rarity,
+        classKey, superKey, cfg,
+        color:`hsl(${hue},72%,58%)`, dark:`hsl(${hue},72%,36%)`,
+        weapon:CLASSES[classKey].label, superName:SUPERS[superKey].label };
+      ROSTER.push(ch); charById[ch.id] = ch; idx++;
+    });
+  });
+}
+function randomBotCharacter(usedIds){
+  const roll = Math.random();
+  const rarity = roll<0.07 ? 'legendary' : roll<0.25 ? 'mythic' : roll<0.55 ? 'epic' : 'superRare';
+  const pool = ROSTER.filter(c => c.rarity===rarity && !usedIds.has(c.id));
+  return pool[Math.floor(Math.random()*pool.length)];
+}
 
 /* ---------- map ---------- */
 let walls = [], bushes = [], crates = [];
@@ -156,7 +263,7 @@ function makeMap() {
     {x:430,y:1100,w:70,h:70},{x:1100,y:1100,w:70,h:70},
     {x:180,y:180,w:160,h:56},{x:1260,y:180,w:160,h:56},
     {x:180,y:1364,w:160,h:56},{x:1260,y:1364,w:160,h:56},
-    {x:740,y:740,w:120,h:120},
+    {x:686,y:686,w:56,h:56},{x:858,y:686,w:56,h:56},{x:686,y:858,w:56,h:56},{x:858,y:858,w:56,h:56},
   ];
   bushes = [
     {x:120,y:420,w:200,h:110},{x:1280,y:420,w:200,h:110},
@@ -245,23 +352,24 @@ function beep(freq, dur, type='square', vol=0.05, slide=0){
 /* ---------- game state ---------- */
 let state = 'menu'; // menu | playing | paused | ending | ended
 let entities = [], bullets = [], particles = [], pickups = [], floaters = [], feed = [];
-let player = null, matchTime = 0, shake = 0, endTimer = 0, endInfo = null, chosenHero = 'bolt';
+let player = null, matchTime = 0, shake = 0, endTimer = 0, endInfo = null, chosenCharId = 'bolt-bot';
 const cam = {x:800, y:800};
 
-function makeEntity(heroKey, x, y, isPlayer, name, color){
-  const h = HEROES[heroKey];
-  return { hero:heroKey, cfg:h, x, y, vx:0, vy:0, r:23, isPlayer, name,
-    color: color || h.color, dark: h.dark,
+function makeEntity(ch, x, y, isPlayer){
+  const h = ch.cfg;
+  return { char:ch, cfg:h, x, y, vx:0, vy:0, r:23, isPlayer, name:ch.name,
+    color:ch.color, dark:ch.dark,
     hp:h.hp, maxHp:h.hp, mvx:0, mvy:0, aim:rand(0,TAU), ammo:3, reloadT:0, fireT:0,
     cubes:0, kills:0, super:0, alive:true, lastShot:-99, lastHurt:-99, hitFlash:0,
-    dashT:0, dashX:0, dashY:0, poisonT:0,
+    dashT:0, dashX:0, dashY:0, poisonT:0, shieldT:0, boostT:0, giantT:0,
     ai:{ think:rand(0,0.2), tx:x, ty:y, enemy:null, crate:null, strafe:1, err:rand(0.13,0.26),
          aggro:rand(0.5,1), react:rand(0.35,0.8), seenT:0,
          stuckT:0, lastX:x, lastY:y, detourT:0, detourX:0, detourY:0 } };
 }
 
-function startMatch(heroKey){
-  chosenHero = heroKey;
+function startMatch(charId){
+  chosenCharId = charId;
+  localStorage.setItem('cubeClashChar', charId);
   makeMap();
   entities = []; bullets = []; particles = []; pickups = []; floaters = []; feed = [];
   matchTime = 0; shake = 0; endInfo = null;
@@ -270,13 +378,13 @@ function startMatch(heroKey){
     const a = i/10*TAU + rand(-0.15,0.15), d = rand(560,660);
     spawns.push([clamp(800+Math.cos(a)*d,90,WORLD-90), clamp(800+Math.sin(a)*d,90,WORLD-90)]);
   }
-  player = makeEntity(heroKey, spawns[0][0], spawns[0][1], true, 'ZEN');
+  player = makeEntity(charById[charId] || ROSTER[0], spawns[0][0], spawns[0][1], true);
   entities.push(player);
-  const names = [...BOT_NAMES].sort(()=>Math.random()-0.5);
-  const heroKeys = Object.keys(HEROES);
+  const usedIds = new Set([player.char.id]);
   for (let i=1;i<10;i++){
-    const hk = heroKeys[Math.floor(Math.random()*3)];
-    entities.push(makeEntity(hk, spawns[i][0], spawns[i][1], false, names[i-1], BOT_COLORS[i-1]));
+    const botChar = randomBotCharacter(usedIds);
+    usedIds.add(botChar.id);
+    entities.push(makeEntity(botChar, spawns[i][0], spawns[i][1], false));
   }
   cam.x = player.x; cam.y = player.y;
   state = 'playing';
@@ -287,9 +395,27 @@ function startMatch(heroKey){
 }
 
 /* ---------- combat ---------- */
-function spawnBullet(owner, angle, speed, dmg, range, r, color, knock){
+function spawnBullet(owner, angle, speed, dmg, range, r, color, knock, opts){
   bullets.push({ x:owner.x+Math.cos(angle)*(owner.r+6), y:owner.y+Math.sin(angle)*(owner.r+6),
-    vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed, dmg, range, traveled:0, r, color, owner, knock:knock||0 });
+    vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed, dmg, range, traveled:0, r, color, owner,
+    knock:knock||0, splash:(opts&&opts.splash)||0, pierce:!!(opts&&opts.pierce), hitIds:new Set() });
+}
+function explode(b){
+  burst(b.x, b.y, 26, '#ffb74d', 300, 0.5);
+  burst(b.x, b.y, 12, '#fff59d', 200, 0.4);
+  if (dist(b, player) < 560) beep(110, 0.25, 'triangle', 0.07, -50);
+  for (const e of entities){
+    if (!e.alive || e===b.owner) continue;
+    const d = dist(b, e);
+    if (d < b.splash + e.r)
+      damage(e, b.dmg * (1 - 0.45*d/(b.splash+e.r)), b.owner, angleTo(b,e), 260);
+  }
+  for (const c of crates){
+    if (!c.alive || dist(b,c) > b.splash + c.r) continue;
+    c.hp -= b.dmg; c.hitFlash = 0.12;
+    if (c.hp<=0){ c.alive=false; pickups.push({x:c.x,y:c.y,bob:rand(0,TAU)});
+      burst(c.x,c.y,20,'#a1887f',240,0.55); }
+  }
 }
 function fire(e){
   if (!e.alive || e.ammo<=0 || e.fireT>0) return;
@@ -300,22 +426,38 @@ function fire(e){
   for (let i=0;i<c.pellets;i++){
     const off = c.pellets===1 ? rand(-c.spread,c.spread)
               : (i/(c.pellets-1)-0.5)*c.spread*2 + rand(-0.02,0.02);
-    spawnBullet(e, e.aim+off, c.bulletSpeed, c.dmg*dmgMul, c.range, e.hero==='dino'?6:7, '#fff59d', 60);
+    spawnBullet(e, e.aim+off, c.bulletSpeed, c.dmg*dmgMul, c.range, c.bulletR||7, '#fff59d', 60, c);
   }
   burst(e.x+Math.cos(e.aim)*30, e.y+Math.sin(e.aim)*30, 3, '#ffe082', 90, 0.12);
-  if (e.isPlayer || dist(e,player)<520) beep(e.hero==='dino'?180:520, 0.07, 'square', 0.03, -160);
+  if (e.isPlayer || dist(e,player)<520) beep(c.splash?180:520, 0.07, 'square', 0.03, -160);
 }
 function useSuper(e){
   if (!e.alive || e.super < 100) return;
   e.super = 0; e.lastShot = matchTime;
   const dmgMul = (1 + e.cubes*0.10) * (e.isPlayer ? 1 : 0.75);
-  if (e.hero==='bolt'){
-    for (let i=0;i<7;i++) spawnBullet(e, e.aim+(i-3)*0.13, 820, 520*dmgMul, 470, 9, '#ffd54f', 220);
-  } else if (e.hero==='nova'){
+  const base = Math.max(e.cfg.dmg, 300) * dmgMul;
+  const kind = e.char.superKey;
+  if (kind==='fan'){
+    for (let i=0;i<7;i++) spawnBullet(e, e.aim+(i-3)*0.13, 860, base*1.15, 470, 9, '#ffd54f', 220);
+  } else if (kind==='ring'){
+    for (let i=0;i<10;i++) spawnBullet(e, i/10*TAU, 800, base*0.95, 360, 8, '#ffd54f', 180);
+  } else if (kind==='dash'){
     e.dashT = 0.22; e.dashX = Math.cos(e.aim)*980; e.dashY = Math.sin(e.aim)*980;
-    for (let i=0;i<8;i++) spawnBullet(e, i/8*TAU, 780, 340*dmgMul, 330, 8, '#ce93d8', 140);
-  } else {
-    for (let i=0;i<9;i++) spawnBullet(e, e.aim+(i-4)*0.09, 760, 330*dmgMul, 380, 10, '#a5d6a7', 380);
+    for (let i=0;i<8;i++) spawnBullet(e, i/8*TAU, 800, base*0.95, 340, 8, '#ffd54f', 160);
+  } else if (kind==='mega'){
+    spawnBullet(e, e.aim, 780, base*2.6, 500, 16, '#ffd54f', 420, {splash:130});
+  } else if (kind==='shield'){
+    e.shieldT = 2.6; e.hp = Math.min(e.maxHp, e.hp + e.maxHp*0.35);
+    floaters.push({x:e.x,y:e.y-44,text:'🫧 SHIELD!',life:0.9,color:'#90caf9'});
+  } else if (kind==='boost'){
+    e.boostT = 4; e.ammo = 3; e.reloadT = 0;
+    floaters.push({x:e.x,y:e.y-44,text:'💨 TURBO!',life:0.9,color:'#69f0ae'});
+  } else if (kind==='giant'){
+    e.giantT = 5; e.r = 34; e.hp = Math.min(e.maxHp, e.hp + e.maxHp*0.4);
+    floaters.push({x:e.x,y:e.y-52,text:'🦖 GIANT!',life:0.9,color:'#ffd54f'});
+  } else if (kind==='meteor'){
+    for (let i=0;i<6;i++)
+      spawnBullet(e, e.aim+(i-2.5)*0.16, 700, base*1.5, 380+((i*53)%140), 11, '#ffab91', 240, {splash:85});
   }
   burst(e.x, e.y, 22, '#ffd54f', 260, 0.4);
   if (e.isPlayer){ shake = Math.max(shake, 7); beep(300,0.3,'sawtooth',0.07,700); }
@@ -331,6 +473,11 @@ function damage(target, amount, attacker, knockAngle, knock){
   // bots wear each other down slowly, so the match lasts long enough to enjoy
   if (attacker && !attacker.isPlayer && !target.isPlayer) amount *= 0.5;
   if (attacker && !attacker.isPlayer && target.isPlayer) amount *= 0.85;
+  if (attacker && target.shieldT > 0){
+    floaters.push({x:target.x,y:target.y-40,text:'🫧 BLOCKED',life:0.6,color:'#90caf9'});
+    burst(target.x, target.y, 6, '#90caf9', 140, 0.3);
+    return;
+  }
   target.hp -= amount; target.lastHurt = matchTime; target.hitFlash = 0.12;
   if (knock){ target.vx += Math.cos(knockAngle)*knock; target.vy += Math.sin(knockAngle)*knock; }
   if (attacker && attacker.alive && attacker!==target)
@@ -377,7 +524,7 @@ function showEnd(){
     p===1 ? '🏆 YOU WIN!' : p<=3 ? `🥉 #${p} — SO CLOSE!` : `💥 #${p} PLACE`;
   const best = localStorage.getItem('cubeClashBest');
   document.getElementById('endStats').innerHTML =
-    `⚔️ KOs: <b>${endInfo.kills}</b> &nbsp;·&nbsp; 🟩 Cubes: <b>${endInfo.cubes}</b><br>` +
+    `${player.char.emoji} ${player.char.name} · ⚔️ KOs: <b>${endInfo.kills}</b> &nbsp;·&nbsp; 🟩 Cubes: <b>${endInfo.cubes}</b><br>` +
     `⏱️ Survived ${Math.floor(matchTime/60)}:${String(Math.floor(matchTime%60)).padStart(2,'0')}` +
     (best ? ` &nbsp;·&nbsp; ⭐ Best finish: #${best}` : '');
   document.getElementById('end').classList.remove('hidden');
@@ -416,7 +563,7 @@ function botThink(e, zone){
   }
   if (ai.enemy){
     const d = dist(e, ai.enemy);
-    const wantRange = e.hero==='dino' ? 210 : 300;
+    const wantRange = clamp(e.cfg.range*0.68, 200, 380);
     if (e.hp < e.maxHp*0.28 && d < 300){ // run away!
       const a = angleTo(ai.enemy, e);
       ai.tx = e.x + Math.cos(a)*300; ai.ty = e.y + Math.sin(a)*300;
@@ -503,7 +650,7 @@ function botAct(e, dt, zone){
   }
 }
 function moveEntity(e, mx, my, dt, speedMul){
-  const sp = e.cfg.speed * (speedMul || 1);
+  const sp = e.cfg.speed * (speedMul || 1) * (e.boostT>0 ? 1.45 : 1);
   if (e.dashT > 0){
     e.dashT -= dt;
     e.mvx = e.dashX; e.mvy = e.dashY;
@@ -598,6 +745,9 @@ function update(dt){
     if (!e.alive) continue;
     e.fireT = Math.max(0, e.fireT-dt);
     e.hitFlash = Math.max(0, e.hitFlash-dt);
+    e.shieldT = Math.max(0, e.shieldT-dt);
+    e.boostT = Math.max(0, e.boostT-dt);
+    if (e.giantT > 0){ e.giantT -= dt; if (e.giantT<=0) e.r = 23; }
     if (e.ammo < 3){
       e.reloadT += dt;
       if (e.reloadT >= e.cfg.reload){ e.reloadT = 0; e.ammo++; }
@@ -629,11 +779,15 @@ function update(dt){
     const step = Math.hypot(b.vx,b.vy)*dt;
     b.x += b.vx*dt; b.y += b.vy*dt; b.traveled += step;
     if (b.traveled > b.range || pointBlocked(b.x,b.y)){ b.dead = true;
-      if (pointBlocked(b.x,b.y)) burst(b.x,b.y,3,'#d7ccc8',90,0.2); continue; }
+      if (b.splash) explode(b);
+      else if (pointBlocked(b.x,b.y)) burst(b.x,b.y,3,'#d7ccc8',90,0.2);
+      continue; }
     for (const c of crates){
       if (!c.alive) continue;
       if (Math.hypot(b.x-c.x,b.y-c.y) < c.r){
-        b.dead = true; c.hp -= b.dmg; c.hitFlash = 0.12;
+        b.dead = true;
+        if (b.splash){ explode(b); break; }
+        c.hp -= b.dmg; c.hitFlash = 0.12;
         if (b.owner && b.owner.alive) b.owner.super = clamp(b.owner.super+4,0,100);
         burst(b.x,b.y,4,'#bcaaa4',110,0.25);
         if (c.hp<=0){ c.alive=false; pickups.push({x:c.x,y:c.y,bob:rand(0,TAU)});
@@ -643,11 +797,12 @@ function update(dt){
     }
     if (b.dead) continue;
     for (const e of entities){
-      if (!e.alive || e===b.owner) continue;
+      if (!e.alive || e===b.owner || b.hitIds.has(e)) continue;
       if (Math.hypot(b.x-e.x,b.y-e.y) < e.r + b.r){
-        b.dead = true;
+        if (b.splash){ b.dead = true; explode(b); break; }
+        b.hitIds.add(e);
         damage(e, b.dmg, b.owner, Math.atan2(b.vy,b.vx), b.knock);
-        break;
+        if (!b.pierce || b.hitIds.size >= 3){ b.dead = true; break; }
       }
     }
   }
@@ -717,36 +872,22 @@ function drawEntity(e){
   ctx.fillStyle = e.hitFlash>0 ? '#ffffff' : grad;
   ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 3.5;
   ctx.beginPath(); ctx.arc(0,0,e.r,0,TAU); ctx.fill(); ctx.stroke();
-  // hero details
-  if (e.hero==='bolt'){
-    ctx.strokeStyle='#eceff1'; ctx.lineWidth=4;
-    ctx.beginPath(); ctx.moveTo(0,-e.r+2); ctx.lineTo(0,-e.r-11); ctx.stroke();
-    ctx.fillStyle='#ffd54f'; ctx.beginPath(); ctx.arc(0,-e.r-14,5.5,0,TAU); ctx.fill();
-    ctx.fillStyle='#10222e'; roundRect(-14,-9,28,13,6); ctx.fill();
-    ctx.fillStyle='#4dd0e1';
-    ctx.beginPath(); ctx.arc(-6,-2.5,3.4,0,TAU); ctx.arc(6,-2.5,3.4,0,TAU); ctx.fill();
-  } else if (e.hero==='nova'){
-    ctx.fillStyle='#263238'; ctx.beginPath(); ctx.arc(0,3,e.r*0.82,0.15*Math.PI,0.85*Math.PI); ctx.fill();
-    ctx.fillStyle='#e53935'; roundRect(-e.r,-e.r+3,e.r*2,9,4); ctx.fill();
-    ctx.fillStyle='#fff';
-    ctx.beginPath(); ctx.arc(-7,-1,4,0,TAU); ctx.arc(7,-1,4,0,TAU); ctx.fill();
-    ctx.fillStyle='#263238';
-    ctx.beginPath(); ctx.arc(-7,-1,2,0,TAU); ctx.arc(7,-1,2,0,TAU); ctx.fill();
-  } else {
-    ctx.fillStyle='#2e7d32';
-    for (let i=-1;i<=1;i++){
-      ctx.beginPath();
-      ctx.moveTo(i*13-7,-e.r+6); ctx.lineTo(i*13,-e.r-9); ctx.lineTo(i*13+7,-e.r+6);
-      ctx.closePath(); ctx.fill();
-    }
-    ctx.fillStyle='#c8e6c9'; ctx.beginPath(); ctx.ellipse(0,9,12,8.5,0,0,TAU); ctx.fill();
-    ctx.fillStyle='#fff';
-    ctx.beginPath(); ctx.arc(-8,-5,5.5,0,TAU); ctx.arc(8,-5,5.5,0,TAU); ctx.fill();
-    ctx.fillStyle='#263238';
-    ctx.beginPath(); ctx.arc(-8,-5,2.6,0,TAU); ctx.arc(8,-5,2.6,0,TAU); ctx.fill();
-    ctx.fillStyle='#fff';
-    for (let i=-1;i<=1;i++){ ctx.beginPath();
-      ctx.moveTo(i*8-3,13); ctx.lineTo(i*8,19); ctx.lineTo(i*8+3,13); ctx.closePath(); ctx.fill(); }
+  // rarity ring + emoji face
+  ctx.strokeStyle = RARITIES[e.char.rarity].color; ctx.lineWidth = 4.5;
+  ctx.beginPath(); ctx.arc(0,0,e.r+1.5,0,TAU); ctx.stroke();
+  ctx.font = Math.round(e.r*1.35)+'px system-ui, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(e.char.emoji, 0, 2);
+  ctx.textBaseline = 'alphabetic';
+  if (e.shieldT > 0){
+    ctx.fillStyle = 'rgba(144,202,249,.28)';
+    ctx.strokeStyle = 'rgba(144,202,249,.95)'; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.arc(0,0,e.r+13,0,TAU); ctx.fill(); ctx.stroke();
+  }
+  if (e.super >= 100){
+    ctx.strokeStyle = 'rgba(255,213,79,'+(0.55+0.4*Math.sin(matchTime*9))+')';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0,0,e.r+7,0,TAU); ctx.stroke();
   }
   ctx.restore();
   // name + hp bar
@@ -754,7 +895,7 @@ function drawEntity(e){
   ctx.font = '900 13px ui-rounded, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.55)';
-  const label = e.name + (e.cubes?`  🟩${e.cubes}`:'');
+  const label = (e.isPlayer?'⭐ ':'') + e.name + (e.cubes?`  🟩${e.cubes}`:'');
   ctx.strokeText(label, e.x, e.y-e.r-24);
   ctx.fillStyle = e.isPlayer ? '#ffd54f' : '#fff';
   ctx.fillText(label, e.x, e.y-e.r-24);
@@ -948,9 +1089,70 @@ function loop(now){
 requestAnimationFrame(loop);
 
 /* ---------- buttons ---------- */
-document.querySelectorAll('.heroCard').forEach(card =>
-  card.addEventListener('click', () => startMatch(card.dataset.hero)));
-document.getElementById('againBtn').addEventListener('click', () => startMatch(chosenHero));
+let selectedCharId = localStorage.getItem('cubeClashChar');
+if (!charById[selectedCharId]) selectedCharId = 'bolt-bot';
+let rosterFilter = 'all';
+function selectCharacter(id){
+  selectedCharId = id;
+  const ch = charById[id], rar = RARITIES[ch.rarity];
+  document.getElementById('selFace').textContent = ch.emoji;
+  document.getElementById('selName').textContent = ch.name;
+  const rarEl = document.getElementById('selRarity');
+  rarEl.textContent = rar.label;
+  rarEl.style.color = rar.glow;
+  document.getElementById('selDesc').textContent =
+    ch.weapon + ' · ⭐ ' + ch.superName + ': ' + SUPERS[ch.superKey].desc;
+  document.getElementById('statHp').style.width  = clamp(ch.cfg.hp/6200*100,6,100)+'%';
+  document.getElementById('statDmg').style.width = clamp(ch.cfg.dmg*ch.cfg.pellets/1150*100,6,100)+'%';
+  document.getElementById('statSpd').style.width = clamp((ch.cfg.speed-190)/110*100,6,100)+'%';
+  document.querySelectorAll('.charCard').forEach(card =>
+    card.classList.toggle('selected', card.dataset.id === id));
+}
+function renderRoster(){
+  const q = document.getElementById('searchBox').value.trim().toLowerCase();
+  const grid = document.getElementById('rosterGrid');
+  grid.innerHTML = '';
+  for (const ch of ROSTER){
+    if (rosterFilter!=='all' && ch.rarity!==rosterFilter) continue;
+    if (q && !(ch.name+' '+ch.weapon+' '+RARITIES[ch.rarity].label).toLowerCase().includes(q)) continue;
+    const rar = RARITIES[ch.rarity];
+    const card = document.createElement('button');
+    card.className = 'charCard' + (ch.id===selectedCharId ? ' selected' : '');
+    card.dataset.id = ch.id;
+    card.style.background = 'linear-gradient(' + ch.color + ',' + ch.dark + ')';
+    card.style.borderColor = rar.color;
+    card.innerHTML = '<div class="face">'+ch.emoji+'</div>' +
+      '<div class="cname">'+ch.name+'</div>' +
+      '<div class="crarity" style="color:'+rar.glow+'">'+rar.label+'</div>';
+    card.addEventListener('click', () => { selectCharacter(ch.id); beep(760,0.07,'square',0.04); });
+    grid.appendChild(card);
+  }
+  if (!grid.children.length)
+    grid.innerHTML = '<p style="grid-column:1/-1;font-weight:800">No characters found — try another search!</p>';
+}
+document.querySelectorAll('.filterBtn[data-rarity]').forEach(btn =>
+  btn.addEventListener('click', () => {
+    rosterFilter = btn.dataset.rarity;
+    document.querySelectorAll('.filterBtn[data-rarity]').forEach(b =>
+      b.classList.toggle('active', b===btn));
+    renderRoster();
+  }));
+document.getElementById('searchBox').addEventListener('input', renderRoster);
+document.getElementById('randomBtn').addEventListener('click', () => {
+  const ch = ROSTER[Math.floor(Math.random()*ROSTER.length)];
+  rosterFilter = 'all';
+  document.getElementById('searchBox').value = '';
+  document.querySelectorAll('.filterBtn[data-rarity]').forEach(b =>
+    b.classList.toggle('active', b.dataset.rarity==='all'));
+  renderRoster(); selectCharacter(ch.id);
+  const card = document.querySelector('.charCard[data-id="'+ch.id+'"]');
+  if (card) card.scrollIntoView({behavior:'smooth', block:'center'});
+  beep(520,0.1,'square',0.05,420);
+});
+document.getElementById('playBtn').addEventListener('click', () => startMatch(selectedCharId));
+renderRoster();
+selectCharacter(selectedCharId);
+document.getElementById('againBtn').addEventListener('click', () => startMatch(chosenCharId));
 document.getElementById('heroBtn').addEventListener('click', () => {
   state='menu';
   document.getElementById('end').classList.add('hidden');
