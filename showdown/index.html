@@ -105,7 +105,7 @@
 <div id="hud">
   <div class="pill"> <b id="alive">10</b> left</div>
   <div class="pill"> <b id="cubes">0</b> cubes</div>
-  <div class="pill" id="zonePill"> gas in <b id="zoneTimer">--</b></div>
+  <div class="pill" id="zonePill"> fire in <b id="zoneTimer">--</b></div>
 </div>
 <div id="cornerBtns">
   <button class="iconBtn" id="muteBtn" title="Sound on/off">SOUND</button>
@@ -145,7 +145,7 @@
   <div class="howto">
      Earn <b>Stars</b> every match to unlock characters.  <b>Win</b> a match to earn a Mystery Box — it can level up a random character!<br>
      Smash crates to get <b>power cubes</b> — each one makes you stronger!<br>
-     Hide in bushes.  Stay out of the poison gas as it shrinks!<br>
+     Hide in bushes.  Stay out of the ring of fire as it shrinks!<br>
      Left thumb move · right thumb aim &amp; shoot &nbsp;|&nbsp;  WASD + mouse, SPACE = Super
   </div>
 </div>
@@ -170,7 +170,7 @@
 /* ================= Cube Clash: Showdown =================
    An original top-down arena battler made by Zen.
    Solo showdown: 10 fighters, power cubes, bushes,
-   shrinking poison gas, last one standing wins.        */
+   shrinking ring of fire, last one standing wins.        */
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -662,7 +662,7 @@ function kill(target, attacker){
     attacker.kills++; attacker.super = clamp(attacker.super+25,0,100);
     feed.unshift({text:`${attacker.name}  ${target.name}`, t:matchTime});
   } else {
-    feed.unshift({text:` ${target.name} melted in the gas`, t:matchTime});
+    feed.unshift({text:` ${target.name} burned in the fire`, t:matchTime});
   }
   feed = feed.slice(0,4);
   if (target.isPlayer) beep(400,0.6,'sawtooth',0.07,-320);
@@ -1671,9 +1671,24 @@ function draw(){
   ctx.beginPath();
   ctx.rect(cam.x-VW/2-60, cam.y-VH/2-60, VW+120, VH+120);
   ctx.arc(zone.x, zone.y, zone.r, 0, TAU, true);
-  ctx.fillStyle = 'rgba(106,27,154,.42)'; ctx.fill('evenodd');
-  ctx.strokeStyle = 'rgba(206,147,216,.95)'; ctx.lineWidth = 6;
+  ctx.fillStyle = 'rgba(230,81,0,.40)'; ctx.fill('evenodd');
+  ctx.strokeStyle = 'rgba(255,143,0,.95)'; ctx.lineWidth = 7;
   ctx.beginPath(); ctx.arc(zone.x, zone.y, zone.r, 0, TAU); ctx.stroke();
+  // flickering flames all around the fire ring
+  if (zone.r > 10){
+    const flames = Math.max(24, Math.floor(zone.r/16));
+    for (let i=0;i<flames;i++){
+      const a = i/flames*TAU;
+      const fx = zone.x+Math.cos(a)*zone.r, fy = zone.y+Math.sin(a)*zone.r;
+      const h = 34+Math.sin(matchTime*11+i*2.7)*13;
+      ctx.fillStyle = i%3===0 ? 'rgba(255,213,79,.92)' : i%3===1 ? 'rgba(255,112,67,.92)' : 'rgba(229,57,53,.92)';
+      ctx.beginPath();
+      ctx.moveTo(fx-11,fy+8);
+      ctx.quadraticCurveTo(fx-4,fy-h*0.55,fx,fy-h);
+      ctx.quadraticCurveTo(fx+5,fy-h*0.5,fx+11,fy+8);
+      ctx.closePath(); ctx.fill();
+    }
+  }
   ctx.restore();
 
   drawScreenHud(zone);
@@ -1700,7 +1715,7 @@ function drawScreenHud(zone){
   ctx.fillStyle='#388e3c'; ctx.fillRect(mx,my,ms,ms);
   ctx.beginPath(); ctx.rect(mx,my,ms,ms);
   ctx.arc(mx+zone.x*k, my+zone.y*k, zone.r*k, 0, TAU, true);
-  ctx.fillStyle='rgba(106,27,154,.55)'; ctx.fill('evenodd');
+  ctx.fillStyle='rgba(230,81,0,.60)'; ctx.fill('evenodd');
   for (const e of entities){
     if (!e.alive) continue;
     if (!e.isPlayer && isHiddenFrom(e,player)) continue;
@@ -1737,9 +1752,9 @@ function drawScreenHud(zone){
   // gas warning
   if (player && player.alive && Math.hypot(player.x-zone.x,player.y-zone.y)>zone.r){
     ctx.font='900 26px ui-rounded, system-ui'; ctx.textAlign='center';
-    ctx.lineWidth=6; ctx.strokeStyle='rgba(74,20,140,.9)';
-    const msg=' GET OUT OF THE GAS! ';
-    ctx.strokeText(msg,VW/2,118); ctx.fillStyle='#ea80fc'; ctx.fillText(msg,VW/2,118);
+    ctx.lineWidth=6; ctx.strokeStyle='rgba(183,28,28,.95)';
+    const msg=' GET OUT OF THE FIRE! ';
+    ctx.strokeText(msg,VW/2,118); ctx.fillStyle='#ffcc80'; ctx.fillText(msg,VW/2,118);
   }
 }
 
@@ -1751,6 +1766,7 @@ function drawScreenHud(zone){
 let threeReady=false, renderer3=null, scene3=null, camera3=null, sun3=null;
 let arenaGroup=null, entityModels=new Map(), crateMeshes=[], bulletPool=[], pickupPool=[];
 let gasMesh=null, gasRing=null, particlePoints=null, demoModels=[], clouds3=[];
+let fireInner=null, flameCones=[];
 let cam3x=null, cam3z=null;
 const W2T = (x,y)=>[x-800, y-800]; // world -> three x,z
 const matCache3={};
@@ -2290,14 +2306,26 @@ function init3D(){
     cloud.position.set(rand(-1900,1900),rand(560,760),rand(-1900,1900));
     scene3.add(cloud); clouds3.push(cloud);
   }
-  // poison gas cylinder + ring
-  gasMesh=new THREE.Mesh(new THREE.CylinderGeometry(1,1,300,48,1,true),
-    new THREE.MeshBasicMaterial({color:0x8e24aa,transparent:true,opacity:0.30,
+  // THE BIG FIRE: outer orange wall, inner yellow wall, flickering flame cones
+  gasMesh=new THREE.Mesh(new THREE.CylinderGeometry(1,1,330,64,1,true),
+    new THREE.MeshBasicMaterial({color:0xe65100,transparent:true,opacity:0.34,
       side:THREE.DoubleSide,depthWrite:false}));
-  gasMesh.position.y=150; scene3.add(gasMesh);
-  gasRing=new THREE.Mesh(new THREE.TorusGeometry(1,0.012,8,64),
-    new THREE.MeshBasicMaterial({color:0xea80fc}));
+  gasMesh.position.y=165; scene3.add(gasMesh);
+  fireInner=new THREE.Mesh(new THREE.CylinderGeometry(0.965,0.965,250,64,1,true),
+    new THREE.MeshBasicMaterial({color:0xffb300,transparent:true,opacity:0.30,
+      side:THREE.DoubleSide,depthWrite:false}));
+  fireInner.position.y=125; scene3.add(fireInner);
+  gasRing=new THREE.Mesh(new THREE.TorusGeometry(1,0.014,8,72),
+    new THREE.MeshBasicMaterial({color:0xff6d00}));
   gasRing.rotation.x=Math.PI/2; gasRing.position.y=8; scene3.add(gasRing);
+  const flameGeo=new THREE.ConeGeometry(30,150,20);
+  const flameCols=[0xff5722,0xff9800,0xffc107,0xe53935];
+  for (let i=0;i<84;i++){
+    const flame=new THREE.Mesh(flameGeo,new THREE.MeshBasicMaterial({
+      color:flameCols[i%4],transparent:true,opacity:0.88,depthWrite:false}));
+    flame.visible=false;
+    scene3.add(flame); flameCones.push(flame);
+  }
   // bullet + pickup pools
   const bulletGeo=new THREE.SphereGeometry(7,10,8);
   for (let i=0;i<180;i++){
@@ -2348,6 +2376,8 @@ function render3D(){
   if (state==='menu' || !player){
     for (const d of demoModels) d.visible=true;
     gasMesh.visible=gasRing.visible=false;
+    if (fireInner) fireInner.visible=false;
+    for (const f of flameCones) f.visible=false;
     const a=now*0.07;
     camera3.position.set(Math.cos(a)*980,640,Math.sin(a)*980);
     camera3.lookAt(0,40,0);
@@ -2367,13 +2397,32 @@ function render3D(){
   camera3.lookAt(tx,0,tz-36);
   sun3.position.set(tx+620,980,tz+360);
   sun3.target.position.set(tx,0,tz);
-  // gas
+  // THE BIG FIRE ring closes in
   const [gx,gz]=W2T(zone.x,zone.y);
-  gasMesh.visible=gasRing.visible=zone.r<1150;
+  const fireOn=zone.r<1150;
+  gasMesh.visible=gasRing.visible=fireOn;
+  if (fireInner) fireInner.visible=fireOn;
+  const fr=Math.max(zone.r,1);
   gasMesh.position.x=gx; gasMesh.position.z=gz;
-  gasMesh.scale.set(Math.max(zone.r,1),1,Math.max(zone.r,1));
+  gasMesh.scale.set(fr,1+Math.sin(now*9)*0.05,fr);
+  gasMesh.material.opacity=0.30+Math.sin(now*13)*0.07;
+  if (fireInner){
+    fireInner.position.x=gx; fireInner.position.z=gz;
+    fireInner.scale.set(fr,1+Math.cos(now*11)*0.07,fr);
+    fireInner.material.opacity=0.26+Math.cos(now*15)*0.07;
+  }
   gasRing.position.x=gx; gasRing.position.z=gz;
-  gasRing.scale.set(Math.max(zone.r,1),Math.max(zone.r,1),1);
+  gasRing.scale.set(fr,fr,1);
+  flameCones.forEach((flame,i)=>{
+    flame.visible=fireOn && zone.r>24;
+    if (!flame.visible) return;
+    const a=i/flameCones.length*TAU;
+    const flick=0.82+0.38*Math.abs(Math.sin(now*8+i*2.39));
+    flame.position.set(gx+Math.cos(a)*zone.r, 74*flick, gz+Math.sin(a)*zone.r);
+    flame.scale.set(1,flick,1);
+    flame.rotation.y=now*2+i;
+    flame.rotation.z=Math.sin(now*7+i*1.7)*0.14;
+  });
   // crates
   crates.forEach((c,i)=>{
     const m=crateMeshes[i]; if (!m) return;
