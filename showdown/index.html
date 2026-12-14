@@ -614,8 +614,6 @@ function startMatch(charId, mode){
   }
   cam.x = player.x; cam.y = player.y;
   state = 'playing';
-  if (gameMode==='soccer')
-    setTimeout(()=>showBanner(player.name.toUpperCase() + '<br>PLAYS SOCCER!', '#ffd54f'), 250);
   document.getElementById('menu').classList.add('hidden');
   document.getElementById('end').classList.add('hidden');
   document.getElementById('paused').classList.add('hidden');
@@ -1194,8 +1192,6 @@ function update(dt){
               ball.owner = e; ball.vx = ball.vy = 0;
               floaters.push({x:e.x,y:e.y-48,text:e.isPlayer?'You have the ball — shoot to kick!':e.name+' has the ball',
                 life:0.9,color:'#ffffff'});
-              showBanner(e.name.toUpperCase() + '<br>HAS THE BALL!',
-                         e.isPlayer ? '#ffd54f' : e.team===0 ? '#82b1ff' : '#ff8a80');
               if (e.isPlayer) beep(660,0.12,'square',0.05,200);
               break;
             }
