@@ -20,6 +20,10 @@ Play online: https://red00013.github.io/zen-arcade/
   Progress is saved on the device.
   - 📱 iPad/phone: left thumb moves, right thumb aims & shoots, ⭐ button = Super
   - 💻 Computer: WASD/arrows + mouse, SPACE or E = Super
+  - Five modes: Showdown (ring of fire), Team Battle 3v3 (first to 10 KOs,
+    respawns), Gem Grab 3v3 (hold 10 gems for the countdown), and Boss Fight
+    (you + 2 teammates vs a giant boss, 9 shared lives), and Soccer 3v3
+    (dribble and kick the ball into the goal, first to 2 goals)
   - A realistic 3D arena: ponds that slow you down, trees, rocks,
     dirt paths, muzzle flash, recoil, stepping feet and shadows
   - 10 weapon classes (sniper, bomb lobber, spray, cannon…) and 8 Supers
