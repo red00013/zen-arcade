@@ -372,7 +372,8 @@ function openWinnerBox(){
 function randomBotCharacter(usedIds){
   const roll = Math.random();
   const rarity = roll<0.02 ? 'blast' : roll<0.09 ? 'legendary' : roll<0.27 ? 'mythic' : roll<0.57 ? 'epic' : 'superRare';
-  const pool = ROSTER.filter(c => c.rarity===rarity && !usedIds.has(c.id));
+  let pool = ROSTER.filter(c => c.rarity===rarity && !usedIds.has(c.id));
+  if (!pool.length) pool = ROSTER.filter(c => !usedIds.has(c.id));
   return pool[Math.floor(Math.random()*pool.length)];
 }
 
@@ -447,7 +448,7 @@ function collide(e){
 const ZONE_KEYS = [ // [time, radius, cx, cy] — a full match runs about 2.5 minutes
   [0,1150,800,800],[20,1150,800,800],[45,770,760,830],[60,770,760,830],
   [85,480,845,755],[100,480,845,755],[122,265,800,800],[136,265,800,800],
-  [156,120,800,800],[175,120,800,800],[200,45,800,800],[235,0,800,800],[9999,0,800,800],
+  [156,120,800,800],[175,120,800,800],[200,45,800,800],[235,-60,800,800],[9999,-60,800,800],
 ];
 function zoneAt(t){
   for (let i=1;i<ZONE_KEYS.length;i++){
@@ -1011,8 +1012,8 @@ function update(dt){
   feed = feed.filter(f=>matchTime-f.t < 4);
   shake = Math.max(0, shake - dt*26);
   // camera
-  const lookX = player.x + Math.cos(player.aim)*36, lookY = player.y + Math.sin(player.aim)*36;
-  cam.x += (lookX-cam.x)*Math.min(1,dt*7); cam.y += (lookY-cam.y)*Math.min(1,dt*7);
+  // steady camera: stays centered on the player, never drifts when aiming/shooting
+  cam.x += (player.x-cam.x)*Math.min(1,dt*10); cam.y += (player.y-cam.y)*Math.min(1,dt*10);
   updateHud(zone);
   if (state==='ending'){ endTimer -= dt; if (endTimer<=0) showEnd(); }
 }
@@ -1506,7 +1507,7 @@ function draw(){
   ctx.fillStyle = '#256b2e'; ctx.fillRect(0,0,VW,VH);
   if (!player) return;
   const zone = zoneAt(matchTime);
-  const shX = shake?rand(-shake,shake):0, shY = shake?rand(-shake,shake):0;
+  const shX = 0, shY = 0; // no screen shake
   const ox = VW/2 - cam.x + shX, oy = VH/2 - cam.y + shY;
   ctx.save(); ctx.translate(ox,oy);
   // textured grass with mowing stripes
@@ -1750,6 +1751,7 @@ function drawScreenHud(zone){
 let threeReady=false, renderer3=null, scene3=null, camera3=null, sun3=null;
 let arenaGroup=null, entityModels=new Map(), crateMeshes=[], bulletPool=[], pickupPool=[];
 let gasMesh=null, gasRing=null, particlePoints=null, demoModels=[], clouds3=[];
+let cam3x=null, cam3z=null;
 const W2T = (x,y)=>[x-800, y-800]; // world -> three x,z
 const matCache3={};
 function mat3(color, rough){
@@ -2210,6 +2212,7 @@ function buildArena3(){
   });
 }
 function buildMatch3(){
+  cam3x=null; cam3z=null;
   if (!threeReady) return;
   buildArena3();
   for (const [,m] of entityModels) scene3.remove(m.group);
@@ -2349,15 +2352,14 @@ function render3D(){
     return;
   }
   const zone=zoneAt(matchTime);
-  // camera follows player, angled like a real 3D brawler
-  const lead=64;
-  const tx=player.x+Math.cos(player.aim)*lead-800;
-  const tz=player.y+Math.sin(player.aim)*lead-800;
-  const shakeAmp=shake||0;
-  camera3.position.set(
-    tx+rand(-shakeAmp,shakeAmp),
-    610,
-    tz+500+rand(-shakeAmp,shakeAmp));
+  // steady 3D camera: smooth follow centered on the player.
+  // No aim lead and no screen shake, so shooting never moves the screen.
+  const wantX=player.x-800, wantZ=player.y-800;
+  if (cam3x===null || Math.hypot(wantX-cam3x,wantZ-cam3z)>420){ cam3x=wantX; cam3z=wantZ; }
+  cam3x += (wantX-cam3x)*0.16;
+  cam3z += (wantZ-cam3z)*0.16;
+  const tx=cam3x, tz=cam3z;
+  camera3.position.set(tx,610,tz+500);
   camera3.lookAt(tx,0,tz-36);
   sun3.position.set(tx+620,980,tz+360);
   sun3.target.position.set(tx,0,tz);
