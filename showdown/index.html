@@ -1757,7 +1757,7 @@ const matCache3={};
 function mat3(color, rough){
   const key=color+'|'+(rough||0.85);
   if (!matCache3[key]) matCache3[key]=new THREE.MeshStandardMaterial({
-    color:new THREE.Color(color), roughness:rough||0.85, metalness:0.05, flatShading:true });
+    color:new THREE.Color(color), roughness:rough||0.85, metalness:0.05, flatShading:false });
   return matCache3[key];
 }
 function mesh3(geo, color, x,y,z, parent, rough){
@@ -1856,14 +1856,14 @@ function buildCharacterModel3(ch){
   const legs=[];
   for (const side of [-1,1]){
     const hip=new THREE.Group(); hip.position.set(0,36,side*10); g.add(hip);
-    mesh3(new THREE.CylinderGeometry(7.5,6,34,8), dark, 0,-16,0, hip);
+    mesh3(new THREE.CylinderGeometry(7.5,6,34,28), dark, 0,-16,0, hip);
     const boot=mesh3(new THREE.BoxGeometry(20,8,11),'#263238',4,-33,0,hip);
     boot.geometry.translate(0,0,0);
     legs.push(hip);
   }
   // tail
   if (['dragon','dino','reptile','cat','fox','wolf','lion','monkey','critter'].includes(arch)){
-    const tail=mesh3(new THREE.CylinderGeometry(3,6.5,44,7), dark, -26,34,0, g);
+    const tail=mesh3(new THREE.CylinderGeometry(3,6.5,44,28), dark, -26,34,0, g);
     tail.rotation.z=1.15;
   }
   // wings
@@ -1874,40 +1874,44 @@ function buildCharacterModel3(ch){
     }
   }
   // torso outfit
-  const torso=mesh3(new THREE.CylinderGeometry(19,24,44,12), fur, 0,58,0, g);
-  const chest=mesh3(new THREE.SphereGeometry(19,14,10), dark, 4,66,0, g);
+  const torso=mesh3(new THREE.CylinderGeometry(19,24,44,28), fur, 0,58,0, g);
+  const belly=mesh3(new THREE.SphereGeometry(23,36,26), fur, 0,46,0, g);
+  belly.scale.set(0.92,0.95,1.02);
+  for (const side of [-1,1])
+    mesh3(new THREE.SphereGeometry(10.5,36,26), dark, 0,72,side*19, g);
+  const chest=mesh3(new THREE.SphereGeometry(19,36,26), dark, 4,66,0, g);
   chest.scale.set(0.85,0.95,1.02);
-  mesh3(new THREE.CylinderGeometry(24.5,24.5,8,12),'#37474f',0,40,0,g); // belt
+  mesh3(new THREE.CylinderGeometry(24.5,24.5,8,28),'#37474f',0,40,0,g); // belt
   mesh3(new THREE.BoxGeometry(6,7,12),'#ffd54f',22,40,0,g,0.35);      // buckle
-  const emblem=mesh3(new THREE.OctahedronGeometry(8),'#fff8e1',20,64,0,g,0.3);
+  const emblem=mesh3(new THREE.OctahedronGeometry(8,2),'#fff8e1',20,64,0,g,0.3);
   emblem.scale.set(0.45,1,1);
   // arms forward + weapon
-  const armGeo=new THREE.CylinderGeometry(6,5.2,36,8);
+  const armGeo=new THREE.CylinderGeometry(6,5.2,36,28);
   for (const side of [-1,1]){
     const arm=mesh3(armGeo, dark, 17,62,side*15, g);
     arm.rotation.z=Math.PI/2-0.12; arm.rotation.y=side*0.28;
-    mesh3(new THREE.SphereGeometry(6.4,10,8), arch==='robot'?'#90a4ae':skin, 34,60,side*9, g);
+    mesh3(new THREE.SphereGeometry(6.4,36,26), arch==='robot'?'#90a4ae':skin, 34,60,side*9, g);
   }
   const weapon=new THREE.Group(); weapon.position.set(36,62,0); g.add(weapon);
   const metal='#37474f', metal2='#607d8b';
-  const barrel=(len,r,col)=>{ const b=mesh3(new THREE.CylinderGeometry(r,r,len,10),col||metal,len/2,0,0,weapon,0.4);
+  const barrel=(len,r,col)=>{ const b=mesh3(new THREE.CylinderGeometry(r,r,len,28),col||metal,len/2,0,0,weapon,0.4);
     b.rotation.z=Math.PI/2; return b; };
   if (ch.classKey==='sniper'){ barrel(58,3.6); mesh3(new THREE.BoxGeometry(14,6,6),metal2,18,7,0,weapon); }
   else if (ch.classKey==='cannon'){ barrel(44,10); barrel(8,12,metal2).position.x=46; }
   else if (ch.classKey==='lobber'){ weapon.rotation.z=0.5; barrel(42,9); }
   else if (ch.classKey==='scatter'){ barrel(42,6.5); mesh3(new THREE.BoxGeometry(8,13,13),metal2,42,0,0,weapon); }
   else if (ch.classKey==='spray'){ barrel(36,6);
-    const cone=mesh3(new THREE.ConeGeometry(10,16,10),metal2,44,0,0,weapon); cone.rotation.z=-Math.PI/2; }
+    const cone=mesh3(new THREE.ConeGeometry(10,16,28),metal2,44,0,0,weapon); cone.rotation.z=-Math.PI/2; }
   else if (ch.classKey==='rapid'){ barrel(46,5); mesh3(new THREE.BoxGeometry(7,16,6),metal,16,-11,0,weapon); }
   else if (ch.classKey==='burst'){ barrel(50,5.2); mesh3(new THREE.BoxGeometry(6,15,6),metal2,34,0,0,weapon); }
   else if (ch.classKey==='twin'){ barrel(34,4.6);
     const b2=barrel(34,4.6); b2.position.z=17; b2.position.y=-4; }
   else if (ch.classKey==='shuriken'){
-    const star=mesh3(new THREE.OctahedronGeometry(15),'#cfd8dc',12,0,0,weapon,0.3);
+    const star=mesh3(new THREE.OctahedronGeometry(15,2),'#cfd8dc',12,0,0,weapon,0.3);
     star.scale.set(1,1,0.22);
   }
   else barrel(38,5.4);
-  mesh3(new THREE.SphereGeometry(4.6,10,8),'#ffd54f',2,0,0,weapon,0.3);
+  mesh3(new THREE.SphereGeometry(4.6,36,26),'#ffd54f',2,0,0,weapon,0.3);
   /* head */
   const head=new THREE.Group(); head.position.set(0,96,0); g.add(head);
   const human=['ninja','knight','wizard','cowboy','pirate'].includes(arch);
@@ -1920,177 +1924,177 @@ function buildCharacterModel3(ch){
     mesh3(new THREE.BoxGeometry(40,38,40),'#b0bec5',0,0,0,head,0.35);
     mesh3(new THREE.BoxGeometry(6,15,32),'#263238',20,3,0,head,0.3);
     for (const side of [-1,1])
-      mesh3(new THREE.SphereGeometry(4.4,10,8),'#69f0ae',23,4,side*8,head,0.2);
-    mesh3(new THREE.CylinderGeometry(1.8,1.8,16,6),'#546e7a',0,26,0,head,0.4);
-    mesh3(new THREE.SphereGeometry(5,10,8),'#ff5252',0,36,0,head,0.3);
+      mesh3(new THREE.SphereGeometry(4.4,36,26),'#69f0ae',23,4,side*8,head,0.2);
+    mesh3(new THREE.CylinderGeometry(1.8,1.8,16,28),'#546e7a',0,26,0,head,0.4);
+    mesh3(new THREE.SphereGeometry(5,36,26),'#ff5252',0,36,0,head,0.3);
     for (let i=-2;i<=2;i++) mesh3(new THREE.BoxGeometry(3,9,3),'#546e7a',20,-11,i*6,head);
   } else {
     if (arch==='lion'){
-      const mane=mesh3(new THREE.SphereGeometry(33,12,9),dark,-4,0,0,head);
+      const mane=mesh3(new THREE.SphereGeometry(33,36,26),dark,-4,0,0,head);
       mane.scale.set(0.75,1,1);
     }
     if (arch==='turtle'){
-      const shell=mesh3(new THREE.SphereGeometry(30,12,9),dark,-10,-16,0,head);
+      const shell=mesh3(new THREE.SphereGeometry(30,36,26),dark,-10,-16,0,head);
       shell.scale.set(0.8,0.9,1.05);
     }
-    const skull=mesh3(new THREE.SphereGeometry(24,18,14),headCol,0,0,0,head);
+    const skull=mesh3(new THREE.SphereGeometry(24,36,26),headCol,0,0,0,head);
     if (arch==='frog') skull.scale.set(1,0.82,1.12);
     // eyes (front = +x)
     const eyeY = arch==='frog' ? 17 : 4;
     for (const side of [-1,1]){
-      if (arch==='panda') mesh3(new THREE.SphereGeometry(8,10,8),'#263238',17,4,side*10,head)
+      if (arch==='panda') mesh3(new THREE.SphereGeometry(8,36,26),'#263238',17,4,side*10,head)
         .scale.set(0.55,1,0.8);
-      if (arch==='frog') mesh3(new THREE.SphereGeometry(9,10,8),fur,4,15,side*13,head);
-      mesh3(new THREE.SphereGeometry(5.2,10,8),'#ffffff',20,eyeY,side*9.5,head,0.25);
-      mesh3(new THREE.SphereGeometry(2.8,8,7),'#17202a',24,eyeY,side*9.5,head,0.25);
+      if (arch==='frog') mesh3(new THREE.SphereGeometry(9,36,26),fur,4,15,side*13,head);
+      mesh3(new THREE.SphereGeometry(5.2,36,26),'#ffffff',20,eyeY,side*9.5,head,0.25);
+      mesh3(new THREE.SphereGeometry(2.8,36,26),'#17202a',24,eyeY,side*9.5,head,0.25);
     }
     // muzzle / snout / beak
     if (['cat','fox','wolf','lion','bear','critter','hoof','unicorn','panda','monkey'].includes(arch)){
-      const mz=mesh3(new THREE.SphereGeometry(12.5,12,9),
+      const mz=mesh3(new THREE.SphereGeometry(12.5,36,26),
         arch==='fox'?'#fff3e0':'#fff8e1',17,-8,0,head);
       mz.scale.set(0.95,0.72,1.05);
-      mesh3(new THREE.SphereGeometry(4.6,9,7),'#263238',27,-4,0,head,0.35)
+      mesh3(new THREE.SphereGeometry(4.6,36,26),'#263238',27,-4,0,head,0.35)
         .scale.set(0.8,0.7,1.15);
     }
     if (['dragon','dino','reptile','shark'].includes(arch)){
       const snout=mesh3(new THREE.BoxGeometry(26,15,24),'#fff8e1',22,-8,0,head);
       snout.rotation.z=-0.06;
       for (const side of [-1,1])
-        mesh3(new THREE.SphereGeometry(2.2,7,6),'#263238',34,-3,side*6,head);
+        mesh3(new THREE.SphereGeometry(2.2,36,26),'#263238',34,-3,side*6,head);
       for (let i=-2;i<=2;i++){
-        const tooth=mesh3(new THREE.ConeGeometry(2.6,8,6),'#ffffff',33,-15,i*5.4,head,0.3);
+        const tooth=mesh3(new THREE.ConeGeometry(2.6,8,28),'#ffffff',33,-15,i*5.4,head,0.3);
         tooth.rotation.z=Math.PI;
       }
       for (let i=0;i<3;i++){
-        const spike=mesh3(new THREE.ConeGeometry(5,13,6),dark,-4-i*8,24-i*3,0,head);
+        const spike=mesh3(new THREE.ConeGeometry(5,13,28),dark,-4-i*8,24-i*3,0,head);
         spike.rotation.z=0.35;
       }
     }
     if (['bird','owl','penguin'].includes(arch)){
-      const beak=mesh3(new THREE.ConeGeometry(8,20,9),'#ffb300',28,-5,0,head,0.5);
+      const beak=mesh3(new THREE.ConeGeometry(8,20,28),'#ffb300',28,-5,0,head,0.5);
       beak.rotation.z=-Math.PI/2;
-      const crest=mesh3(new THREE.ConeGeometry(6,18,7),dark,-4,26,0,head);
+      const crest=mesh3(new THREE.ConeGeometry(6,18,28),dark,-4,26,0,head);
       crest.rotation.z=0.45;
       if (arch==='penguin'){
-        const belly=mesh3(new THREE.SphereGeometry(17,12,9),'#fafafa',13,-6,0,head);
+        const belly=mesh3(new THREE.SphereGeometry(17,36,26),'#fafafa',13,-6,0,head);
         belly.scale.set(0.7,1,0.95);
       }
     }
     // ears / horns / antennae
     if (['cat','fox','wolf','lion','hoof','unicorn'].includes(arch)){
       for (const side of [-1,1]){
-        const ear=mesh3(new THREE.ConeGeometry(8.5,22,7),fur,-2,27,side*15,head);
+        const ear=mesh3(new THREE.ConeGeometry(8.5,22,28),fur,-2,27,side*15,head);
         ear.rotation.x=side*0.32;
-        const inner=mesh3(new THREE.ConeGeometry(4.4,13,6),'#f8bbd0',2,26,side*15,head);
+        const inner=mesh3(new THREE.ConeGeometry(4.4,13,28),'#f8bbd0',2,26,side*15,head);
         inner.rotation.x=side*0.32;
       }
     }
     if (['bear','panda','monkey','critter'].includes(arch)){
       for (const side of [-1,1]){
-        mesh3(new THREE.SphereGeometry(10,11,8),arch==='panda'?'#263238':fur,-2,19,side*19,head);
-        mesh3(new THREE.SphereGeometry(5.4,9,7),'#f8bbd0',3,19,side*20,head);
+        mesh3(new THREE.SphereGeometry(10,36,26),arch==='panda'?'#263238':fur,-2,19,side*19,head);
+        mesh3(new THREE.SphereGeometry(5.4,36,26),'#f8bbd0',3,19,side*20,head);
       }
     }
     if (arch==='bunny'){
       for (const side of [-1,1]){
-        const ear=mesh3(new THREE.SphereGeometry(8,10,8),fur,-2,38,side*11,head);
+        const ear=mesh3(new THREE.SphereGeometry(8,36,26),fur,-2,38,side*11,head);
         ear.scale.set(0.62,2.1,0.85); ear.rotation.x=side*0.2;
-        const inner=mesh3(new THREE.SphereGeometry(4.4,8,7),'#f8bbd0',3,38,side*11,head);
+        const inner=mesh3(new THREE.SphereGeometry(4.4,36,26),'#f8bbd0',3,38,side*11,head);
         inner.scale.set(0.5,1.9,0.7); inner.rotation.x=side*0.2;
       }
     }
     if (['dragon','dino','monster','elemental'].includes(arch)){
       for (const side of [-1,1]){
-        const horn=mesh3(new THREE.ConeGeometry(6,26,7),'#fff8e1',-8,25,side*14,head,0.4);
+        const horn=mesh3(new THREE.ConeGeometry(6,26,28),'#fff8e1',-8,25,side*14,head,0.4);
         horn.rotation.z=0.55; horn.rotation.x=side*0.3;
       }
     }
     if (arch==='unicorn'){
-      const horn=mesh3(new THREE.ConeGeometry(5.4,34,8),'#ffd54f',8,34,0,head,0.3);
+      const horn=mesh3(new THREE.ConeGeometry(5.4,34,28),'#ffd54f',8,34,0,head,0.3);
       horn.rotation.z=-0.3;
       const mane=mesh3(new THREE.BoxGeometry(10,44,9),dark,-20,-4,0,head);
       mane.rotation.z=0.18;
     }
     if (arch==='shark'||arch==='sea'){
-      const fin=mesh3(new THREE.ConeGeometry(9,26,4),dark,-8,28,0,head);
+      const fin=mesh3(new THREE.ConeGeometry(9,26,28),dark,-8,28,0,head);
       fin.scale.z=0.32; fin.rotation.z=0.4;
     }
     if (arch==='bug'){
       for (const side of [-1,1]){
-        const ant=mesh3(new THREE.CylinderGeometry(1.7,1.7,26,6),dark,2,30,side*10,head);
+        const ant=mesh3(new THREE.CylinderGeometry(1.7,1.7,26,28),dark,2,30,side*10,head);
         ant.rotation.x=side*0.55; ant.rotation.z=-0.25;
-        mesh3(new THREE.SphereGeometry(5,9,7),fur,8,41,side*17,head);
+        mesh3(new THREE.SphereGeometry(5,36,26),fur,8,41,side*17,head);
       }
     }
     if (arch==='plant'||arch==='food'){
-      mesh3(new THREE.CylinderGeometry(2.4,3,15,6),'#2e7d32',0,27,0,head);
+      mesh3(new THREE.CylinderGeometry(2.4,3,15,28),'#2e7d32',0,27,0,head);
       for (const side of [-1,1]){
-        const leaf=mesh3(new THREE.SphereGeometry(10,9,7),'#66bb6a',side*4,36,side*9,head);
+        const leaf=mesh3(new THREE.SphereGeometry(10,36,26),'#66bb6a',side*4,36,side*9,head);
         leaf.scale.set(1.25,0.32,0.65); leaf.rotation.y=side*0.6;
       }
     }
     if (arch==='octopus'){
       for (let i=0;i<6;i++){
         const a=i/6*TAU;
-        const tent=mesh3(new THREE.CylinderGeometry(4.6,2.6,26,7),fur,
+        const tent=mesh3(new THREE.CylinderGeometry(4.6,2.6,26,28),fur,
           Math.cos(a)*17,-22,Math.sin(a)*17,head);
         tent.rotation.z=Math.cos(a)*0.4; tent.rotation.x=-Math.sin(a)*0.4;
       }
     }
     // human headgear
     if (arch==='ninja'){
-      const hood=mesh3(new THREE.SphereGeometry(26,16,12),dark,-3,3,0,head);
+      const hood=mesh3(new THREE.SphereGeometry(26,36,26),dark,-3,3,0,head);
       hood.scale.set(0.92,1,1);
-      const band=mesh3(new THREE.TorusGeometry(24.5,4.4,8,22),fur,0,10,0,head);
+      const band=mesh3(new THREE.TorusGeometry(24.5,4.4,16,48),fur,0,10,0,head);
       band.rotation.x=Math.PI/2;
-      const mask=mesh3(new THREE.SphereGeometry(21,14,10),dark,6,-13,0,head);
+      const mask=mesh3(new THREE.SphereGeometry(21,36,26),dark,6,-13,0,head);
       mask.scale.set(0.85,0.72,1);
     }
     if (arch==='knight'){
-      const helm=mesh3(new THREE.SphereGeometry(27,16,11),'#b0bec5',-2,5,0,head,0.35);
+      const helm=mesh3(new THREE.SphereGeometry(27,36,26),'#b0bec5',-2,5,0,head,0.35);
       helm.scale.set(0.95,0.92,1);
       mesh3(new THREE.BoxGeometry(5,6,30),'#263238',22,2,0,head,0.3);
       const plume=mesh3(new THREE.BoxGeometry(30,13,5),fur,-6,32,0,head);
       plume.rotation.z=0.22;
     }
     if (arch==='wizard'){
-      mesh3(new THREE.CylinderGeometry(33,35,4.5,18),dark,0,15,0,head);
-      const hat=mesh3(new THREE.ConeGeometry(23,58,14),dark,-3,44,0,head);
+      mesh3(new THREE.CylinderGeometry(33,35,4.5,28),dark,0,15,0,head);
+      const hat=mesh3(new THREE.ConeGeometry(23,58,28),dark,-3,44,0,head);
       hat.rotation.z=0.16;
-      mesh3(new THREE.SphereGeometry(5,9,7),'#ffd54f',6,34,10,head,0.3);
-      const beard=mesh3(new THREE.ConeGeometry(15,38,10),'#eceff1',12,-25,0,head);
+      mesh3(new THREE.SphereGeometry(5,36,26),'#ffd54f',6,34,10,head,0.3);
+      const beard=mesh3(new THREE.ConeGeometry(15,38,28),'#eceff1',12,-25,0,head);
       beard.rotation.z=Math.PI-0.25;
     }
     if (arch==='cowboy'){
-      mesh3(new THREE.CylinderGeometry(34,36,4.5,18),'#8d5524',0,14,0,head);
-      mesh3(new THREE.CylinderGeometry(19,22,20,14),'#8d5524',0,24,0,head);
-      mesh3(new THREE.CylinderGeometry(22.5,22.5,6,14),fur,0,17,0,head);
+      mesh3(new THREE.CylinderGeometry(34,36,4.5,28),'#8d5524',0,14,0,head);
+      mesh3(new THREE.CylinderGeometry(19,22,20,28),'#8d5524',0,24,0,head);
+      mesh3(new THREE.CylinderGeometry(22.5,22.5,6,28),fur,0,17,0,head);
     }
     if (arch==='pirate'){
-      const hat=mesh3(new THREE.SphereGeometry(28,14,9),'#263238',0,13,0,head);
+      const hat=mesh3(new THREE.SphereGeometry(28,36,26),'#263238',0,13,0,head);
       hat.scale.set(1.15,0.5,1.05);
-      mesh3(new THREE.SphereGeometry(7,10,8),'#ffffff',24,16,0,head);
-      const patch=mesh3(new THREE.CylinderGeometry(7.5,7.5,3,12),'#263238',21,4,9.5,head);
+      mesh3(new THREE.SphereGeometry(7,36,26),'#ffffff',24,16,0,head);
+      const patch=mesh3(new THREE.CylinderGeometry(7.5,7.5,3,28),'#263238',21,4,9.5,head);
       patch.rotation.z=Math.PI/2;
     }
     // cheeks
     for (const side of [-1,1]){
-      const cheek=mesh3(new THREE.SphereGeometry(5.4,9,7),'#f48fb1',18,-7,side*15,head,0.6);
+      const cheek=mesh3(new THREE.SphereGeometry(5.4,36,26),'#f48fb1',18,-7,side*15,head,0.6);
       cheek.scale.set(0.5,0.8,0.8);
     }
   }
   // rarity crown / headband
   if (ch.rarity==='blast'||ch.rarity==='legendary'){
-    mesh3(new THREE.CylinderGeometry(17,18,9,12),'#ffd54f',0,126,0,g,0.3);
+    mesh3(new THREE.CylinderGeometry(17,18,9,28),'#ffd54f',0,126,0,g,0.3);
     for (let i=0;i<6;i++){ const a=i/6*TAU;
-      mesh3(new THREE.ConeGeometry(4.4,13,6),'#ffd54f',Math.cos(a)*15,136,Math.sin(a)*15,g,0.3); }
-    mesh3(new THREE.OctahedronGeometry(6),ch.rarity==='blast'?'#ff1744':'#ab47bc',16,126,0,g,0.25);
+      mesh3(new THREE.ConeGeometry(4.4,13,28),'#ffd54f',Math.cos(a)*15,136,Math.sin(a)*15,g,0.3); }
+    mesh3(new THREE.OctahedronGeometry(6,2),ch.rarity==='blast'?'#ff1744':'#ab47bc',16,126,0,g,0.25);
   } else if (ch.rarity==='mythic'){
-    const band=mesh3(new THREE.TorusGeometry(23,3.6,8,22),'#ff7043',0,108,0,g);
+    const band=mesh3(new THREE.TorusGeometry(23,3.6,16,48),'#ff7043',0,108,0,g);
     band.rotation.x=Math.PI/2;
   }
   // rarity ground ring
-  const ring=new THREE.Mesh(new THREE.TorusGeometry(34,3.4,8,30),
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(34,3.4,16,48),
     new THREE.MeshBasicMaterial({color:new THREE.Color(RARITIES[ch.rarity].color)}));
   ring.rotation.x=Math.PI/2; ring.position.y=3; g.add(ring);
   g.userData={legs,head,weapon,ring};
@@ -2164,7 +2168,7 @@ function buildArena3(){
       const fy=seed2-Math.floor(seed2);
       const [bx,bz]=W2T(b.x+24+fx*(b.w-48), b.y+22+fy*(b.h-44));
       const r=rand(30,46);
-      const leaf=mesh3(new THREE.IcosahedronGeometry(r,1),
+      const leaf=mesh3(new THREE.IcosahedronGeometry(r,3),
         ['#2e7d32','#388e3c','#43a047','#1b5e20'][i%4],bx,r*0.62,bz,arenaGroup);
       leaf.scale.y=0.78;
     }
@@ -2178,14 +2182,14 @@ function buildArena3(){
     const layers=[[0,128,0,58,'#2e7d32'],[-34,108,10,42,'#388e3c'],
                   [34,112,-8,44,'#43a047'],[0,158,0,40,'#66bb6a']];
     for (const [lx,ly,lz,lr,col] of layers){
-      const blob=mesh3(new THREE.IcosahedronGeometry(lr,1),col,tx+lx,ly,tz+lz,arenaGroup);
+      const blob=mesh3(new THREE.IcosahedronGeometry(lr,3),col,tx+lx,ly,tz+lz,arenaGroup);
       blob.scale.y=0.86;
     }
   }
   // rocks
   for (const rock of ROCKS){
     const [rx,rz]=W2T(rock.x,rock.y);
-    const m=mesh3(new THREE.DodecahedronGeometry(rock.r*1.25,0),'#90a4ae',rx,rock.r*0.55,rz,arenaGroup);
+    const m=mesh3(new THREE.DodecahedronGeometry(rock.r*1.25,1),'#90a4ae',rx,rock.r*0.55,rz,arenaGroup);
     m.scale.y=0.72; m.rotation.set(rand(0,1),rand(0,TAU),rand(0,1));
   }
   // boundary fence
