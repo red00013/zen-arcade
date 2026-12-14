@@ -59,6 +59,12 @@
   .modeBtn[data-mode="soccer"] { background:linear-gradient(#66bb6a,#2e7d32); }
   .modeBtn.active { outline:4px solid #ffd54f; outline-offset:2px; }
   #modeDesc { font-size:16px; }
+  #bigBanner { position:fixed; left:50%; top:22%; transform:translate(-50%,-50%) scale(.6);
+    z-index:40; pointer-events:none; text-align:center; opacity:0;
+    font-weight:900; font-size:clamp(38px,9vw,92px); line-height:1.05; color:#ffd54f;
+    -webkit-text-stroke:3px #4e2c00; text-shadow:0 6px 0 rgba(0,0,0,.45),0 14px 34px rgba(0,0,0,.55);
+    transition:opacity .18s, transform .18s; max-width:94vw; white-space:pre-line; }
+  #bigBanner.show { opacity:1; transform:translate(-50%,-50%) scale(1); }
   #rosterBar { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; align-items:center; max-width:980px; }
   .filterBtn { font-family:inherit; font-weight:900; font-size:15px; color:#fff; cursor:pointer;
     border:3px solid rgba(255,255,255,.55); border-radius:999px; padding:7px 15px; background:rgba(0,0,0,.32); }
@@ -126,6 +132,7 @@
   <button class="iconBtn" id="pauseBtn" title="Pause">II</button>
 </div>
 <button id="superBtn"><br>SUPER</button>
+<div id="bigBanner"></div>
 
 <div class="overlay" id="menu">
   <h1 class="logo">CUBE CLASH</h1>
@@ -607,6 +614,8 @@ function startMatch(charId, mode){
   }
   cam.x = player.x; cam.y = player.y;
   state = 'playing';
+  if (gameMode==='soccer')
+    setTimeout(()=>showBanner(player.name.toUpperCase() + '\nPLAYS SOCCER!', '#ffd54f'), 250);
   document.getElementById('menu').classList.add('hidden');
   document.getElementById('end').classList.add('hidden');
   document.getElementById('paused').classList.add('hidden');
@@ -614,6 +623,16 @@ function startMatch(charId, mode){
   beep(660,0.12,'square',0.06); setTimeout(()=>beep(880,0.16,'square',0.06),130);
 }
 
+let bannerTimer = null;
+function showBanner(text, color){
+  const el = document.getElementById('bigBanner');
+  if (!el) return;
+  el.textContent = text;
+  el.style.color = color || '#ffd54f';
+  el.classList.add('show');
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(()=>el.classList.remove('show'), 1700);
+}
 function kickoff(){
   for (const e of entities){
     e.x = e.spawnX; e.y = e.spawnY; e.vx = e.vy = 0;
@@ -629,6 +648,8 @@ function scoreGoal(team){
   feed.unshift({text:'GOAL! '+(team===0?'Blue':'Red')+' scores'+
     (scorer?' — '+scorer.name+'!':'!'), t:matchTime});
   floaters.push({x:800,y:700,text:'GOAL!',life:1.6,color:team===0?'#82b1ff':'#ff8a80'});
+  showBanner('GOAL!\n' + (scorer ? scorer.name.toUpperCase() + ' SCORES!' : (team===0?'BLUE':'RED') + ' SCORES!'),
+             team===0 ? '#82b1ff' : '#ff8a80');
   burst(ball.x,ball.y,50,team===0?'#42a5f5':'#ef5350',380,0.9);
   [523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,0.2,'square',0.06),i*130));
   if (soccerScore[team]>=2)
@@ -1171,6 +1192,8 @@ function update(dt){
               ball.owner = e; ball.vx = ball.vy = 0;
               floaters.push({x:e.x,y:e.y-48,text:e.isPlayer?'You have the ball — shoot to kick!':e.name+' has the ball',
                 life:0.9,color:'#ffffff'});
+              showBanner(e.name.toUpperCase() + '\nHAS THE BALL!',
+                         e.isPlayer ? '#ffd54f' : e.team===0 ? '#82b1ff' : '#ff8a80');
               if (e.isPlayer) beep(660,0.12,'square',0.05,200);
               break;
             }
