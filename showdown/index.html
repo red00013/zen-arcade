@@ -45,6 +45,11 @@
   .heroCard p { margin:2px 0; font-weight:700; font-size:15px; opacity:.95; }
   .heroCard .super { color:#ffe082; }
   #menu { justify-content:flex-start; overflow-y:auto; padding-top:calc(18px + env(safe-area-inset-top)); }
+  #modeBar { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; max-width:980px; }
+  .modeBtn { font-family:inherit; font-weight:900; font-size:17px; color:#fff; cursor:pointer;
+    border:3px solid rgba(255,255,255,.6); border-radius:999px; padding:9px 20px; background:rgba(0,0,0,.38); }
+  .modeBtn.active { background:#ffd54f; color:#4e2c00; border-color:#fff; box-shadow:0 4px 0 rgba(0,0,0,.35); }
+  #modeDesc { font-size:16px; }
   #rosterBar { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; align-items:center; max-width:980px; }
   .filterBtn { font-family:inherit; font-weight:900; font-size:15px; color:#fff; cursor:pointer;
     border:3px solid rgba(255,255,255,.55); border-radius:999px; padding:7px 15px; background:rgba(0,0,0,.32); }
@@ -103,9 +108,9 @@
 <canvas id="game"></canvas>
 
 <div id="hud">
-  <div class="pill"> <b id="alive">10</b> left</div>
-  <div class="pill"> <b id="cubes">0</b> cubes</div>
-  <div class="pill" id="zonePill"> fire in <b id="zoneTimer">--</b></div>
+  <div class="pill" id="pill1"><b>10</b> left</div>
+  <div class="pill" id="pill2"><b>0</b> cubes</div>
+  <div class="pill" id="zonePill"><span id="zoneLabel">fire in </span><b id="zoneTimer">--</b></div>
 </div>
 <div id="cornerBtns">
   <button class="iconBtn" id="muteBtn" title="Sound on/off">SOUND</button>
@@ -115,7 +120,15 @@
 
 <div class="overlay" id="menu">
   <h1 class="logo">CUBE CLASH</h1>
-  <p class="tagline"> SHOWDOWN  &nbsp;112 characters · 10 fighters enter… 1 winner leaves!</p>
+  <p class="tagline">112 characters · 5 game modes · pick your fighter!</p>
+  <div id="modeBar">
+    <button class="modeBtn active" data-mode="showdown">SHOWDOWN</button>
+    <button class="modeBtn" data-mode="team">TEAM BATTLE 3v3</button>
+    <button class="modeBtn" data-mode="gems">GEM GRAB</button>
+    <button class="modeBtn" data-mode="boss">BOSS FIGHT</button>
+    <button class="modeBtn" data-mode="soccer">SOCCER</button>
+  </div>
+  <p class="tagline" id="modeDesc">Solo showdown: 10 fighters, ring of fire, last one standing wins!</p>
   <div id="rosterBar">
     <button class="filterBtn active" data-rarity="all"> ALL 112</button>
     <button class="filterBtn" data-rarity="blast"> BLAST 2</button>
@@ -145,7 +158,7 @@
   <div class="howto">
      Earn <b>Stars</b> every match to unlock characters.  <b>Win</b> a match to earn a Mystery Box — it can level up a random character!<br>
      Smash crates to get <b>power cubes</b> — each one makes you stronger!<br>
-     Hide in bushes.  Stay out of the ring of fire as it shrinks!<br>
+     Showdown: stay out of the ring of fire! Team Battle: first to 10 KOs. Gem Grab: hold 10 gems. Boss Fight: beat the giant boss together! Soccer: kick the ball into their goal!<br>
      Left thumb move · right thumb aim &amp; shoot &nbsp;|&nbsp;  WASD + mouse, SPACE = Super
   </div>
 </div>
@@ -411,6 +424,17 @@ function makeMap() {
     [560,560],[1040,1040],[1040,560],[560,1040],
   ];
   crates = crateSpots.map(([x,y]) => ({x, y, r:30, hp:1400, maxHp:1400, alive:true, hitFlash:0}));
+  if (gameMode==='soccer'){
+    // open pitch: clear goal lanes, center circle and kickoff spot
+    walls = walls.filter(w => !(w.y>=680 && w.y<=920) && !(w.x>=640 && w.x<=960 && w.y>=640 && w.y<=960));
+    bushes = bushes.filter(b => !(b.y>=680 && b.y<=950 && (b.x<300 || b.x>1200)));
+    crates = crates.filter(c => Math.hypot(c.x-800,c.y-800)>240 &&
+      !(Math.abs(c.y-800)<90 && (c.x<320 || c.x>1280)));
+  }
+  if (gameMode==='gems'){
+    walls = walls.filter(w => !(w.x>=640 && w.x<=960 && w.y>=640 && w.y<=960));
+    crates = crates.filter(c => Math.hypot(c.x-800,c.y-800)>220);
+  }
 }
 const inRect = (x,y,r) => x>=r.x && x<=r.x+r.w && y>=r.y && y<=r.y+r.h;
 const inBush = e => bushes.some(b => inRect(e.x, e.y, b));
@@ -451,6 +475,7 @@ const ZONE_KEYS = [ // [time, radius, cx, cy] — a full match runs about 2.5 mi
   [156,120,800,800],[175,120,800,800],[200,45,800,800],[235,-60,800,800],[9999,-60,800,800],
 ];
 function zoneAt(t){
+  if (gameMode!=='showdown') return { r:9999, x:800, y:800, shrinking:false, nextIn:0 };
   for (let i=1;i<ZONE_KEYS.length;i++){
     if (t <= ZONE_KEYS[i][0]){
       const [t0,r0,x0,y0]=ZONE_KEYS[i-1], [t1,r1,x1,y1]=ZONE_KEYS[i];
@@ -484,6 +509,20 @@ function beep(freq, dur, type='square', vol=0.05, slide=0){
 let state = 'menu'; // menu | playing | paused | ending | ended
 let entities = [], bullets = [], particles = [], pickups = [], floaters = [], feed = [];
 let player = null, matchTime = 0, shake = 0, endTimer = 0, endInfo = null, chosenCharId = 'bolt-bot';
+let gameMode = 'showdown', selectedMode = 'showdown';
+let teamKOs = [0,0], gemSpawnT = 0, gemCountdown = {team:-1, t:0}, bossLives = 9, bossRef = null;
+let ball = null, soccerScore = [0,0];
+const GOAL_Y0 = 690, GOAL_Y1 = 910;
+const MODE_NAMES = { showdown:'SHOWDOWN', team:'TEAM BATTLE', gems:'GEM GRAB', boss:'BOSS FIGHT', soccer:'SOCCER' };
+const MODE_DESCS = {
+  showdown:'Solo showdown: 10 fighters, ring of fire, last one standing wins!',
+  team:'Team Battle 3v3: you + 2 teammates vs 3 enemies. First team to 10 KOs wins!',
+  gems:'Gem Grab 3v3: collect gems from the mine. Hold 10 gems to start the countdown!',
+  boss:'Boss Fight: you + 2 teammates vs one giant boss. You share 9 lives — beat the boss!',
+  soccer:'Soccer 3v3: dribble the ball and shoot to kick it into the red goal. First to 2 goals wins!',
+};
+const sameTeam = (a,b) => gameMode!=='showdown' && a && b && a.team===b.team;
+const teamGems = t => entities.filter(e=>e.alive && e.team===t).reduce((n,e)=>n+e.gems,0);
 const cam = {x:800, y:800};
 
 function makeEntity(ch, x, y, isPlayer){
@@ -493,6 +532,7 @@ function makeEntity(ch, x, y, isPlayer){
     color:ch.color, dark:ch.dark,
     hp:h.hp, maxHp:h.hp, mvx:0, mvy:0, aim:rand(0,TAU), ammo:3, reloadT:0, fireT:0,
     cubes:0, kills:0, super:0, alive:true, lastShot:-99, lastHurt:-99, hitFlash:0,
+    team:0, gems:0, respawnT:0, spawnX:x, spawnY:y, isBoss:false, bossAtkT:3,
     dashT:0, dashX:0, dashY:0, poisonT:0, shieldT:0, boostT:0, giantT:0,
     burnT:0, burnDps:0, burnSrc:null, venomT:0, venomDps:0, venomSrc:null, slowT:0, animT:rand(0,TAU),
     ai:{ think:rand(0,0.2), tx:x, ty:y, enemy:null, crate:null, strafe:1, err:rand(0.13,0.26),
@@ -500,24 +540,61 @@ function makeEntity(ch, x, y, isPlayer){
          stuckT:0, lastX:x, lastY:y, detourT:0, detourX:0, detourY:0 } };
 }
 
-function startMatch(charId){
+function startMatch(charId, mode){
   chosenCharId = charId;
+  gameMode = mode || selectedMode || 'showdown';
   localStorage.setItem('cubeClashChar', charId);
   makeMap();
   entities = []; bullets = []; particles = []; pickups = []; floaters = []; feed = [];
   matchTime = 0; shake = 0; endInfo = null;
-  const spawns = [];
-  for (let i=0;i<10;i++){
-    const a = i/10*TAU + rand(-0.15,0.15), d = rand(560,660);
-    spawns.push([clamp(800+Math.cos(a)*d,90,WORLD-90), clamp(800+Math.sin(a)*d,90,WORLD-90)]);
-  }
-  player = makeEntity(charById[charId] || ROSTER[0], spawns[0][0], spawns[0][1], true);
-  entities.push(player);
-  const usedIds = new Set([player.char.id]);
-  for (let i=1;i<10;i++){
-    const botChar = randomBotCharacter(usedIds);
-    usedIds.add(botChar.id);
-    entities.push(makeEntity(botChar, spawns[i][0], spawns[i][1], false));
+  teamKOs = [0,0]; gemSpawnT = 2.5; gemCountdown = {team:-1, t:0};
+  bossLives = 9; bossRef = null;
+  soccerScore = [0,0];
+  ball = { x:800, y:800, vx:0, vy:0, owner:null, kickCd:0, lastKicker:null };
+  const usedIds = new Set();
+  const addFighter = (ch, x, y, isPlayer, team) => {
+    const e = makeEntity(ch, x, y, isPlayer);
+    e.team = team; e.spawnX = x; e.spawnY = y;
+    e.aim = team===0 ? 0 : Math.PI;
+    entities.push(e); usedIds.add(ch.id);
+    return e;
+  };
+  const botChar = () => randomBotCharacter(usedIds);
+  if (gameMode==='showdown'){
+    const spawns = [];
+    for (let i=0;i<10;i++){
+      const a = i/10*TAU + rand(-0.15,0.15), d = rand(560,660);
+      spawns.push([clamp(800+Math.cos(a)*d,90,WORLD-90), clamp(800+Math.sin(a)*d,90,WORLD-90)]);
+    }
+    player = addFighter(charById[charId] || ROSTER[0], spawns[0][0], spawns[0][1], true, 0);
+    for (let i=1;i<10;i++) addFighter(botChar(), spawns[i][0], spawns[i][1], false, i);
+  } else if (gameMode==='team' || gameMode==='gems' || gameMode==='soccer'){
+    const blueSpawns = [[250,800],[250,620],[250,980]];
+    const redSpawns  = [[1350,800],[1350,620],[1350,980]];
+    player = addFighter(charById[charId] || ROSTER[0], blueSpawns[0][0], blueSpawns[0][1], true, 0);
+    addFighter(botChar(), blueSpawns[1][0], blueSpawns[1][1], false, 0);
+    addFighter(botChar(), blueSpawns[2][0], blueSpawns[2][1], false, 0);
+    for (const [x,y] of redSpawns) addFighter(botChar(), x, y, false, 1);
+  } else if (gameMode==='soccer'){
+    p1.innerHTML = 'Blue <b>'+soccerScore[0]+'</b> — <b>'+soccerScore[1]+'</b> Red';
+    p2.innerHTML = ball && ball.owner===player ? '<b>Shoot to kick!</b>'
+      : ball && ball.owner ? ball.owner.name+' has the ball' : 'First to <b>2</b> goals';
+    zt.textContent = Math.max(0,Math.ceil(185-matchTime))+'s';
+    document.getElementById('zoneLabel').textContent = 'time ';
+    pill.style.background = '';
+  } else if (gameMode==='boss'){
+    player = addFighter(charById[charId] || ROSTER[0], 250, 800, true, 0);
+    addFighter(botChar(), 250, 620, false, 0);
+    addFighter(botChar(), 250, 980, false, 0);
+    const bossChar = charById['blast-rex'];
+    bossRef = addFighter(bossChar, 1180, 800, false, 1);
+    bossRef.isBoss = true;
+    bossRef.name = 'BOSS ' + bossChar.name;
+    bossRef.r = 52;
+    bossRef.maxHp = bossRef.hp = 65000;
+    bossRef.cfg = Object.assign({}, bossRef.cfg, {
+      speed:158, dmg:620, range:540, fireRate:0.42, reload:1.15, pellets:3, spread:0.13 });
+    bossRef.ai.err = 0.10; bossRef.ai.react = 0.25;
   }
   cam.x = player.x; cam.y = player.y;
   state = 'playing';
@@ -526,6 +603,38 @@ function startMatch(charId){
   document.getElementById('paused').classList.add('hidden');
   buildMatch3();
   beep(660,0.12,'square',0.06); setTimeout(()=>beep(880,0.16,'square',0.06),130);
+}
+
+function kickoff(){
+  for (const e of entities){
+    e.x = e.spawnX; e.y = e.spawnY; e.vx = e.vy = 0;
+    if (!e.alive){ e.alive = true; e.hp = e.maxHp; }
+    e.shieldT = Math.max(e.shieldT, 1);
+  }
+  ball.x = 800; ball.y = 800; ball.vx = ball.vy = 0;
+  ball.owner = null; ball.kickCd = 0.6; ball.lastKicker = null;
+}
+function scoreGoal(team){
+  soccerScore[team]++;
+  const scorer = ball.lastKicker;
+  feed.unshift({text:'GOAL! '+(team===0?'Blue':'Red')+' scores'+
+    (scorer?' — '+scorer.name+'!':'!'), t:matchTime});
+  floaters.push({x:800,y:700,text:'GOAL!',life:1.6,color:team===0?'#82b1ff':'#ff8a80'});
+  burst(ball.x,ball.y,50,team===0?'#42a5f5':'#ef5350',380,0.9);
+  [523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,0.2,'square',0.06),i*130));
+  if (soccerScore[team]>=2)
+    endMatch(team===0, `Final score: Blue ${soccerScore[0]} — ${soccerScore[1]} Red`);
+  else kickoff();
+}
+function kickBall(e, power){
+  if (!ball || ball.owner!==e) return;
+  ball.owner = null; ball.lastKicker = e; ball.kickCd = 0.45;
+  ball.x = e.x + Math.cos(e.aim)*42; ball.y = e.y + Math.sin(e.aim)*42;
+  ball.vx = Math.cos(e.aim)*(power||1020);
+  ball.vy = Math.sin(e.aim)*(power||1020);
+  e.fireT = Math.max(e.fireT, 0.35); e.lastShot = matchTime;
+  burst(ball.x,ball.y,10,'#ffffff',180,0.3);
+  beep(240,0.14,'triangle',0.07,180);
 }
 
 /* ---------- combat ---------- */
@@ -539,7 +648,7 @@ function explode(b){
   burst(b.x, b.y, 12, '#fff59d', 200, 0.4);
   if (dist(b, player) < 560) beep(110, 0.25, 'triangle', 0.07, -50);
   for (const e of entities){
-    if (!e.alive || e===b.owner) continue;
+    if (!e.alive || e===b.owner || sameTeam(e,b.owner)) continue;
     const d = dist(b, e);
     if (d < b.splash + e.r)
       damage(e, b.dmg * (1 - 0.45*d/(b.splash+e.r)), b.owner, angleTo(b,e), 260);
@@ -547,12 +656,14 @@ function explode(b){
   for (const c of crates){
     if (!c.alive || dist(b,c) > b.splash + c.r) continue;
     c.hp -= b.dmg; c.hitFlash = 0.12;
-    if (c.hp<=0){ c.alive=false; pickups.push({x:c.x,y:c.y,bob:rand(0,TAU)});
+    if (c.hp<=0){ c.alive=false; pickups.push({x:c.x,y:c.y,bob:rand(0,TAU),kind:'cube'});
       burst(c.x,c.y,20,'#a1887f',240,0.55); }
   }
 }
 function fire(e){
-  if (!e.alive || e.ammo<=0 || e.fireT>0) return;
+  if (!e.alive || e.fireT>0) return;
+  if (gameMode==='soccer' && ball && ball.owner===e){ kickBall(e); return; }
+  if (e.ammo<=0) return;
   const c = e.cfg;
   // bots hit a bit softer and slower than the player — fair for a first game
   const dmgMul = (1 + e.cubes*0.10) * (e.isPlayer ? 1 : 0.72);
@@ -568,6 +679,10 @@ function fire(e){
 function useSuper(e){
   if (!e.alive || e.super < 100) return;
   e.super = 0; e.lastShot = matchTime;
+  if (gameMode==='soccer' && ball && ball.owner===e){
+    floaters.push({x:e.x,y:e.y-52,text:'SUPER KICK!',life:1,color:'#ffd54f'});
+    kickBall(e, 1500); return;
+  }
   const dmgMul = (1 + e.cubes*0.10) * (e.isPlayer ? 1 : 0.75);
   const base = Math.max(e.cfg.dmg, 300) * dmgMul;
   const kind = e.char.superKey;
@@ -604,6 +719,7 @@ function burst(x,y,n,color,speed,life){
 }
 function damage(target, amount, attacker, knockAngle, knock, opts){
   if (!target.alive) return;
+  if (attacker && attacker!==target && sameTeam(attacker,target)) return;
   const noTrait = opts && opts.noTrait;
   if (!noTrait && attacker && attacker.alive && attacker!==target){
     const tr = attacker.char.trait;
@@ -620,7 +736,7 @@ function damage(target, amount, attacker, knockAngle, knock, opts){
     if (tr==='shock'){
       let near=null, nd=190;
       for (const o of entities){
-        if (!o.alive || o===target || o===attacker) continue;
+        if (!o.alive || o===target || o===attacker || sameTeam(o,attacker)) continue;
         const d=dist(target,o); if (d<nd){ nd=d; near=o; }
       }
       if (near){
@@ -632,7 +748,8 @@ function damage(target, amount, attacker, knockAngle, knock, opts){
   }
   if (target.char.trait==='guard' && attacker) amount *= 0.88;
   // bots wear each other down slowly, so the match lasts long enough to enjoy
-  if (attacker && !attacker.isPlayer && !target.isPlayer) amount *= 0.5;
+  if (attacker && !attacker.isPlayer && !target.isPlayer)
+    amount *= gameMode==='showdown' ? 0.5 : target.isBoss ? 0.95 : 0.85;
   if (attacker && !attacker.isPlayer && target.isPlayer) amount *= 0.85;
   if (attacker && target.shieldT > 0){
     floaters.push({x:target.x,y:target.y-40,text:' BLOCKED',life:0.6,color:'#90caf9'});
@@ -651,33 +768,66 @@ function damage(target, amount, attacker, knockAngle, knock, opts){
     damage(attacker, amount*0.12, target, angleTo(target,attacker), 0, {noTrait:true});
   if (target.hp <= 0) kill(target, attacker);
 }
+function endMatch(won, scoreText){
+  if (state!=='playing') return;
+  endInfo = { place: won?1:2, kills:player.kills, cubes:player.cubes,
+              won, scoreText: scoreText||'' };
+  state = 'ending'; endTimer = 1.4;
+}
 function kill(target, attacker){
   target.alive = false; target.hp = 0;
+  if (ball && ball.owner===target){
+    ball.owner = null; ball.x = target.x; ball.y = target.y;
+    ball.vx = rand(-160,160); ball.vy = rand(-160,160); ball.kickCd = 0.3;
+  }
   burst(target.x, target.y, 34, target.color, 320, 0.7);
   burst(target.x, target.y, 14, '#ffd54f', 220, 0.6);
+  if (gameMode==='gems' && target.gems>0){
+    for (let i=0;i<target.gems;i++)
+      pickups.push({x:target.x+rand(-56,56), y:target.y+rand(-56,56), bob:rand(0,TAU), kind:'gem'});
+    target.gems = 0;
+  }
   const drop = Math.max(0, Math.floor(target.cubes/2));
   for (let i=0;i<drop;i++)
-    pickups.push({x:target.x+rand(-46,46), y:target.y+rand(-46,46), bob:rand(0,TAU)});
+    pickups.push({x:target.x+rand(-46,46), y:target.y+rand(-46,46), bob:rand(0,TAU), kind:'cube'});
+  target.cubes = Math.ceil(target.cubes/2);
   if (attacker && attacker.alive && attacker!==target){
     attacker.kills++; attacker.super = clamp(attacker.super+25,0,100);
-    feed.unshift({text:`${attacker.name}  ${target.name}`, t:matchTime});
+    feed.unshift({text:`${attacker.name} KO'd ${target.name}`, t:matchTime});
+    if (gameMode==='team' && attacker.team>=0 && attacker.team<2) teamKOs[attacker.team]++;
   } else {
-    feed.unshift({text:` ${target.name} burned in the fire`, t:matchTime});
+    feed.unshift({text:`${target.name} burned in the fire`, t:matchTime});
   }
   feed = feed.slice(0,4);
   if (target.isPlayer) beep(400,0.6,'sawtooth',0.07,-320);
   else if (attacker && attacker.isPlayer) beep(990,0.18,'square',0.06,300);
+  if (gameMode!=='showdown' && !target.isBoss){
+    target.respawnT = gameMode==='boss' ? 4 : 3;
+    if (gameMode==='boss' && target.team===0){
+      bossLives--;
+      floaters.push({x:target.x,y:target.y-60,text:'Lives left: '+Math.max(0,bossLives),
+        life:1.2,color:'#ffcc80'});
+    }
+  }
   checkEnd();
 }
 function aliveCount(){ return entities.filter(e=>e.alive).length; }
 function checkEnd(){
   if (state !== 'playing') return;
-  if (!player.alive || aliveCount() <= 1){
-    const place = player.alive ? 1 : aliveCount()+1;
-    endInfo = { place, kills:player.kills, cubes:player.cubes };
-    state = 'ending'; endTimer = 1.4;
-    const best = +localStorage.getItem('cubeClashBest') || 99;
-    if (place < best) localStorage.setItem('cubeClashBest', place);
+  if (gameMode==='showdown'){
+    if (!player.alive || aliveCount() <= 1){
+      const place = player.alive ? 1 : aliveCount()+1;
+      endInfo = { place, kills:player.kills, cubes:player.cubes, won:place===1, scoreText:'' };
+      state = 'ending'; endTimer = 1.4;
+      const best = +localStorage.getItem('cubeClashBest') || 99;
+      if (place < best) localStorage.setItem('cubeClashBest', place);
+    }
+  } else if (gameMode==='team'){
+    if (teamKOs[0]>=10) endMatch(true,  `Final score: Blue ${teamKOs[0]} — ${teamKOs[1]} Red`);
+    else if (teamKOs[1]>=10) endMatch(false, `Final score: Blue ${teamKOs[0]} — ${teamKOs[1]} Red`);
+  } else if (gameMode==='boss'){
+    if (bossRef && !bossRef.alive) endMatch(true, 'The giant boss is defeated!');
+    else if (bossLives<=0) endMatch(false, 'Your team ran out of lives.');
   }
 }
 function showEnd(){
@@ -685,10 +835,12 @@ function showEnd(){
   awardMatchRewards();
   const p = endInfo.place;
   document.getElementById('endTitle').textContent =
-    p===1 ? ' YOU WIN!' : p<=3 ? ` #${p} — SO CLOSE!` : ` #${p} PLACE`;
+    gameMode!=='showdown' ? (endInfo.won ? 'VICTORY!' : 'DEFEAT')
+    : p===1 ? ' YOU WIN!' : p<=3 ? ` #${p} — SO CLOSE!` : ` #${p} PLACE`;
   const best = localStorage.getItem('cubeClashBest');
   document.getElementById('endStats').innerHTML =
-    `${player.char.name} ·  KOs: <b>${endInfo.kills}</b> &nbsp;·&nbsp;  Cubes: <b>${endInfo.cubes}</b><br>` +
+    `${MODE_NAMES[gameMode]} · ${player.char.name} · KOs: <b>${endInfo.kills}</b> &nbsp;·&nbsp; Cubes: <b>${endInfo.cubes}</b><br>` +
+    (endInfo.scoreText ? endInfo.scoreText + '<br>' : '') +
     `⏱ Survived ${Math.floor(matchTime/60)}:${String(Math.floor(matchTime%60)).padStart(2,'0')}` +
     (best ? ` &nbsp;·&nbsp;  Best finish: #${best}` : '') +
     `<br> +${endInfo.earned} Stars earned! &nbsp;(you have ${save.stars})` +
@@ -703,6 +855,7 @@ function showEnd(){
 /* ---------- visibility ---------- */
 function isHiddenFrom(e, observer){
   if (e===observer || !e.alive) return false;
+  if (sameTeam(e,observer)) return false;
   if (!inBush(e)) return false;
   if (dist(e,observer) < 125) return false;
   if (matchTime - e.lastShot < 1.4) return false;
@@ -715,12 +868,12 @@ function botThink(e, zone){
   // find nearest visible enemy
   let enemy = null, bestD = 1e9;
   for (const o of entities){
-    if (o===e || !o.alive || isHiddenFrom(o,e)) continue;
+    if (o===e || !o.alive || sameTeam(o,e) || isHiddenFrom(o,e)) continue;
     const d = dist(e,o);
     if (d < bestD){ bestD = d; enemy = o; }
   }
-  // opening seconds are for smashing crates — bots only fight up close at first
-  const aggroRange = matchTime < 12 ? 280 : 560;
+  const aggroRange = gameMode==='showdown' ? (matchTime < 12 ? 280 : 560)
+                   : gameMode==='boss' ? 980 : 680;
   ai.enemy = (enemy && bestD < aggroRange) ? enemy : null;
   if (ai.enemy) ai.seenT += 0.15; else ai.seenT = 0;
 
@@ -733,7 +886,7 @@ function botThink(e, zone){
   if (ai.enemy){
     const d = dist(e, ai.enemy);
     const wantRange = clamp(e.cfg.range*0.68, 200, 380);
-    if (e.hp < e.maxHp*0.28 && d < 300){ // run away!
+    if (!e.isBoss && e.hp < e.maxHp*0.28 && d < 300){ // run away!
       const a = angleTo(ai.enemy, e);
       ai.tx = e.x + Math.cos(a)*300; ai.ty = e.y + Math.sin(a)*300;
     } else {
@@ -747,11 +900,50 @@ function botThink(e, zone){
     ai.crate = null;
     return;
   }
+  // mode objectives when no enemy is in range
+  if (gameMode==='soccer' && ball){
+    const goalX = e.team===0 ? 1545 : 55;
+    if (ball.owner===e){ ai.tx = goalX; ai.ty = 800; ai.crate = null; return; }
+    if (!ball.owner){
+      // closest teammate chases the loose ball, others spread out
+      let closest = true;
+      for (const o of entities)
+        if (o!==e && o.alive && o.team===e.team && dist(o,ball)<dist(e,ball)) closest = false;
+      if (closest){ ai.tx = ball.x; ai.ty = ball.y; }
+      else { ai.tx = e.spawnX + (e.team===0?260:-260); ai.ty = e.spawnY; }
+      ai.crate = null; return;
+    }
+    if (ball.owner.team!==e.team){ ai.tx = ball.owner.x; ai.ty = ball.owner.y; ai.crate = null; return; }
+    ai.tx = e.spawnX + (e.team===0?420:-420); ai.ty = e.spawnY;
+    ai.crate = null; return;
+  }
+  if (gameMode==='gems'){
+    if (gemCountdown.team===e.team && e.gems>0){ // protect the gems at base
+      ai.tx = e.spawnX; ai.ty = e.spawnY; ai.crate = null; return;
+    }
+    let gem = null; bestD = 1e9;
+    for (const pk of pickups){
+      if (pk.kind!=='gem') continue;
+      const d = dist(e,pk); if (d<bestD){ bestD=d; gem=pk; }
+    }
+    if (gem){ ai.tx=gem.x; ai.ty=gem.y; ai.crate=null; return; }
+    ai.tx = 800 + (e.team===0?-120:120); ai.ty = 800 + rand(-90,90);
+    ai.crate = null; return;
+  }
+  if (gameMode==='team' || gameMode==='boss'){
+    let foe = null; bestD = 1e9;
+    for (const o of entities){
+      if (o===e || !o.alive || sameTeam(o,e)) continue;
+      const d = dist(e,o); if (d<bestD){ bestD=d; foe=o; }
+    }
+    if (foe){ ai.tx = foe.x; ai.ty = foe.y; ai.crate = null; return; }
+    ai.tx = 800; ai.ty = 800; ai.crate = null; return;
+  }
   // endgame: with 3 or fewer left, hunt the others down so the match finishes
   if (aliveCount() <= 3){
     let foe = null; bestD = 1e9;
     for (const o of entities){
-      if (o===e || !o.alive) continue;
+      if (o===e || !o.alive || sameTeam(o,e)) continue;
       const d = dist(e,o); if (d<bestD){ bestD=d; foe=o; }
     }
     if (foe){ ai.tx = foe.x; ai.ty = foe.y; ai.crate = null; return; }
@@ -800,6 +992,15 @@ function botAct(e, dt, zone){
       ai.detourT = 0.8;
     }
     ai.stuckT = 0; ai.lastX = e.x; ai.lastY = e.y;
+  }
+  // soccer carrier: dribble to goal, kick when close or pressured
+  if (gameMode==='soccer' && ball && ball.owner===e){
+    const goalX = e.team===0 ? 1545 : 55;
+    e.aim = Math.atan2(800-e.y, goalX-e.x);
+    const goalDist = Math.hypot(goalX-e.x, 800-e.y);
+    const pressured = ai.enemy && dist(e,ai.enemy)<190;
+    if (goalDist<470 || pressured) kickBall(e, e.isPlayer?1020:940);
+    return;
   }
   // aim + shoot
   if (ai.enemy && ai.enemy.alive){
@@ -890,7 +1091,7 @@ function playerAct(dt){
       // gentle aim assist for thumbs: snap to a visible enemy near the aim line
       let best=null, bestDiff=0.20;
       for (const o of entities){
-        if (o===player || !o.alive || isHiddenFrom(o,player)) continue;
+        if (o===player || !o.alive || sameTeam(o,player) || isHiddenFrom(o,player)) continue;
         if (dist(player,o) > player.cfg.range+60) continue;
         const diff = Math.abs(angleDiff(angleTo(player,o), player.aim));
         if (diff < bestDiff){ bestDiff = diff; best = o; }
@@ -910,6 +1111,109 @@ function playerAct(dt){
 function update(dt){
   matchTime += dt;
   const zone = zoneAt(matchTime);
+  // respawns in team modes
+  if (gameMode!=='showdown'){
+    for (const e of entities){
+      if (e.alive || e.isBoss || state!=='playing') continue;
+      e.respawnT -= dt;
+      if (e.respawnT<=0 && !(gameMode==='boss' && bossLives<0)){
+        e.alive = true; e.x = e.spawnX; e.y = e.spawnY;
+        e.hp = e.maxHp; e.ammo = 3; e.reloadT = 0; e.vx = e.vy = 0;
+        e.shieldT = 2; e.burnT = e.venomT = e.slowT = 0;
+        burst(e.x,e.y,18,'#69f0ae',200,0.45);
+        if (e.isPlayer) beep(760,0.16,'square',0.06,240);
+      }
+    }
+  }
+  // soccer ball physics
+  if (gameMode==='soccer' && ball && state==='playing'){
+    ball.kickCd = Math.max(0, ball.kickCd-dt);
+    if (ball.owner && ball.owner.alive){
+      ball.x = ball.owner.x + Math.cos(ball.owner.aim)*40;
+      ball.y = ball.owner.y + Math.sin(ball.owner.aim)*40;
+      ball.vx = ball.vy = 0;
+    } else {
+      ball.owner = null;
+      ball.x += ball.vx*dt; ball.y += ball.vy*dt;
+      const fr = Math.pow(0.32, dt);
+      ball.vx *= fr; ball.vy *= fr;
+      if (Math.hypot(ball.vx,ball.vy)<14) ball.vx = ball.vy = 0;
+      // bounce off walls and arena edges
+      if (pointBlocked(ball.x,ball.y)){
+        if (!pointBlocked(ball.x-ball.vx*dt,ball.y)) ball.vx *= -0.72;
+        else if (!pointBlocked(ball.x,ball.y-ball.vy*dt)) ball.vy *= -0.72;
+        else { ball.vx *= -0.72; ball.vy *= -0.72; }
+        ball.x += ball.vx*dt*2; ball.y += ball.vy*dt*2;
+      }
+      if (ball.y<64){ ball.y=64; ball.vy=Math.abs(ball.vy)*0.72; }
+      if (ball.y>WORLD-64){ ball.y=WORLD-64; ball.vy=-Math.abs(ball.vy)*0.72; }
+      const inMouth = ball.y>GOAL_Y0 && ball.y<GOAL_Y1;
+      if (ball.x>=1538 && inMouth) scoreGoal(0);
+      else if (ball.x<=62 && inMouth) scoreGoal(1);
+      else {
+        if (ball.x<64){ ball.x=64; ball.vx=Math.abs(ball.vx)*0.72; }
+        if (ball.x>WORLD-64){ ball.x=WORLD-64; ball.vx=-Math.abs(ball.vx)*0.72; }
+        // pickup
+        if (ball.kickCd<=0 || ball.lastKicker===null){
+          for (const e of entities){
+            if (!e.alive) continue;
+            if (ball.kickCd>0 && e===ball.lastKicker) continue;
+            if (dist(e,ball) < e.r+20){
+              ball.owner = e; ball.vx = ball.vy = 0;
+              floaters.push({x:e.x,y:e.y-48,text:e.isPlayer?'You have the ball — shoot to kick!':e.name+' has the ball',
+                life:0.9,color:'#ffffff'});
+              if (e.isPlayer) beep(660,0.12,'square',0.05,200);
+              break;
+            }
+          }
+        }
+      }
+    }
+  }
+  // gem mine + countdown
+  if (gameMode==='gems' && state==='playing'){
+    gemSpawnT -= dt;
+    if (gemSpawnT<=0){
+      gemSpawnT = 7;
+      pickups.push({x:800+rand(-36,36), y:800+rand(-36,36), bob:rand(0,TAU), kind:'gem'});
+      burst(800,800,14,'#ea80fc',170,0.4);
+    }
+    const g0 = teamGems(0), g1 = teamGems(1);
+    const leader = g0>=10 && g0>g1 ? 0 : g1>=10 && g1>g0 ? 1 : -1;
+    if (leader<0) gemCountdown = {team:-1, t:0};
+    else if (gemCountdown.team!==leader){
+      gemCountdown = {team:leader, t:15};
+      feed.unshift({text:(leader===0?'Blue':'Red')+' team countdown started!', t:matchTime});
+      beep(880,0.2,'square',0.06,220);
+    } else {
+      gemCountdown.t -= dt;
+      if (gemCountdown.t<=0)
+        endMatch(leader===0, `Final gems: Blue ${g0} — ${g1} Red`);
+    }
+  }
+  // boss special attacks
+  if (gameMode==='boss' && bossRef && bossRef.alive && state==='playing'){
+    bossRef.bossAtkT -= dt;
+    if (bossRef.bossAtkT<=0){
+      bossRef.bossAtkT = bossRef.hp < bossRef.maxHp*0.35 ? 4.2 : 6;
+      floaters.push({x:bossRef.x,y:bossRef.y-90,text:'BOSS BLAST!',life:1,color:'#ffab91'});
+      for (let i=0;i<14;i++)
+        spawnBullet(bossRef, i/14*TAU + matchTime, 640, 520, 430, 10, '#ffab91', 240, {splash:70});
+      beep(130,0.35,'triangle',0.08,-60);
+    }
+  }
+  // match time caps so team modes always finish
+  if (state==='playing' && matchTime>185){
+    if (gameMode==='team')
+      endMatch(teamKOs[0]>=teamKOs[1], `Time! Final score: Blue ${teamKOs[0]} — ${teamKOs[1]} Red`);
+    else if (gameMode==='gems')
+      endMatch(teamGems(0)>=teamGems(1), `Time! Final gems: Blue ${teamGems(0)} — ${teamGems(1)} Red`);
+    else if (gameMode==='boss')
+      endMatch(false, 'Time ran out — the boss survived!');
+    else if (gameMode==='soccer')
+      endMatch(soccerScore[0]>=soccerScore[1],
+        `Time! Final score: Blue ${soccerScore[0]} — ${soccerScore[1]} Red`);
+  }
   for (const e of entities){
     if (!e.alive) continue;
     e.fireT = Math.max(0, e.fireT-dt);
@@ -966,14 +1270,14 @@ function update(dt){
         c.hp -= b.dmg; c.hitFlash = 0.12;
         if (b.owner && b.owner.alive) b.owner.super = clamp(b.owner.super+4,0,100);
         burst(b.x,b.y,4,'#bcaaa4',110,0.25);
-        if (c.hp<=0){ c.alive=false; pickups.push({x:c.x,y:c.y,bob:rand(0,TAU)});
+        if (c.hp<=0){ c.alive=false; pickups.push({x:c.x,y:c.y,bob:rand(0,TAU),kind:'cube'});
           burst(c.x,c.y,20,'#a1887f',240,0.55); beep(220,0.15,'triangle',0.05,-90); }
         break;
       }
     }
     if (b.dead) continue;
     for (const e of entities){
-      if (!e.alive || e===b.owner || b.hitIds.has(e)) continue;
+      if (!e.alive || e===b.owner || b.hitIds.has(e) || sameTeam(e,b.owner)) continue;
       if (Math.hypot(b.x-e.x,b.y-e.y) < e.r + b.r){
         if (b.splash){ b.dead = true; explode(b); break; }
         b.hitIds.add(e);
@@ -994,11 +1298,19 @@ function update(dt){
     for (const e of entities){
       if (!e.alive) continue;
       if (dist(e,p) < e.r+20){
-        p.dead = true; e.cubes++;
-        e.maxHp += 400; e.hp = Math.min(e.maxHp, e.hp+400);
-        floaters.push({x:e.x,y:e.y-40,text:'+1 ',life:0.8,color:'#69f0ae'});
-        burst(p.x,p.y,10,'#69f0ae',160,0.4);
-        if (e.isPlayer) beep(880,0.12,'square',0.05,440);
+        p.dead = true;
+        if (p.kind==='gem'){
+          e.gems++;
+          floaters.push({x:e.x,y:e.y-44,text:'+1 GEM ('+e.gems+')',life:0.9,color:'#ea80fc'});
+          burst(p.x,p.y,12,'#ea80fc',170,0.4);
+          if (e.isPlayer) beep(1180,0.14,'square',0.05,320);
+        } else {
+          e.cubes++;
+          e.maxHp += 400; e.hp = Math.min(e.maxHp, e.hp+400);
+          floaters.push({x:e.x,y:e.y-40,text:'+1 CUBE',life:0.8,color:'#69f0ae'});
+          burst(p.x,p.y,10,'#69f0ae',160,0.4);
+          if (e.isPlayer) beep(880,0.12,'square',0.05,440);
+        }
         break;
       }
     }
@@ -1018,12 +1330,44 @@ function update(dt){
   if (state==='ending'){ endTimer -= dt; if (endTimer<=0) showEnd(); }
 }
 function updateHud(zone){
-  document.getElementById('alive').textContent = aliveCount();
-  document.getElementById('cubes').textContent = player ? player.cubes : 0;
-  const zt = document.getElementById('zoneTimer');
-  zt.textContent = zone.shrinking ? 'SHRINKING!' : Math.ceil(zone.nextIn)+'s';
-  document.getElementById('zonePill').style.background =
-    (player && Math.hypot(player.x-zone.x,player.y-zone.y)>zone.r) ? 'rgba(183,28,28,.9)' : '';
+  const p1=document.getElementById('pill1'), p2=document.getElementById('pill2');
+  const zt=document.getElementById('zoneTimer');
+  const pill=document.getElementById('zonePill');
+  if (gameMode==='showdown'){
+    p1.innerHTML = '<b>'+aliveCount()+'</b> left';
+    p2.innerHTML = '<b>'+(player?player.cubes:0)+'</b> cubes';
+    zt.textContent = zone.shrinking ? 'SHRINKING!' : Math.ceil(zone.nextIn)+'s';
+    document.getElementById('zoneLabel').textContent = 'fire in ';
+    pill.style.background =
+      (player && Math.hypot(player.x-zone.x,player.y-zone.y)>zone.r) ? 'rgba(183,28,28,.9)' : '';
+  } else if (gameMode==='team'){
+    p1.innerHTML = 'Blue <b>'+teamKOs[0]+'</b> — <b>'+teamKOs[1]+'</b> Red';
+    p2.innerHTML = 'First to <b>10</b> KOs';
+    zt.textContent = Math.max(0,Math.ceil(185-matchTime))+'s';
+    document.getElementById('zoneLabel').textContent = 'time ';
+    pill.style.background = '';
+  } else if (gameMode==='gems'){
+    p1.innerHTML = 'Blue gems <b>'+teamGems(0)+'</b> — <b>'+teamGems(1)+'</b> Red';
+    p2.innerHTML = 'You carry <b>'+(player?player.gems:0)+'</b> gems';
+    if (gemCountdown.team>=0){
+      zt.textContent = Math.ceil(gemCountdown.t)+'s';
+      document.getElementById('zoneLabel').textContent = (gemCountdown.team===0?'Blue':'Red')+' wins in ';
+      pill.style.background = gemCountdown.team===0 ? 'rgba(21,101,192,.92)' : 'rgba(183,28,28,.92)';
+    } else {
+      zt.textContent = Math.max(0,Math.ceil(185-matchTime))+'s';
+      document.getElementById('zoneLabel').textContent = 'time ';
+      pill.style.background = '';
+    }
+  } else if (gameMode==='boss'){
+    const pct = bossRef ? Math.max(0,Math.ceil(bossRef.hp/bossRef.maxHp*100)) : 0;
+    p1.innerHTML = 'BOSS health <b>'+pct+'%</b>';
+    p2.innerHTML = 'Team lives <b>'+Math.max(0,bossLives)+'</b>';
+    zt.textContent = Math.max(0,Math.ceil(185-matchTime))+'s';
+    document.getElementById('zoneLabel').textContent = 'time ';
+    pill.style.background = pct<=35 ? 'rgba(183,28,28,.9)' : '';
+  }
+  if (player && !player.alive && gameMode!=='showdown' && state==='playing')
+    p2.innerHTML = 'Respawning in <b>'+Math.max(0,Math.ceil(player.respawnT))+'</b>...';
   document.getElementById('superBtn').classList.toggle('ready', !!(player && player.super>=100));
 }
 
@@ -1571,13 +1915,49 @@ function draw(){
   for (const b of bushes){
     ctx.fillStyle = '#2e7d32'; roundRect(b.x,b.y,b.w,b.h,26); ctx.fill();
   }
-  // pickups (power cubes)
+  if (gameMode==='soccer'){
+    ctx.strokeStyle='rgba(255,255,255,.75)'; ctx.lineWidth=5;
+    ctx.beginPath(); ctx.arc(800,800,150,0,TAU); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(800,60); ctx.lineTo(800,1540); ctx.stroke();
+    for (const side of [0,1]){
+      const gx=side===0?52:1548, col=side===0?'#42a5f5':'#ef5350';
+      ctx.fillStyle='rgba(255,255,255,.18)';
+      ctx.fillRect(side===0?8:1548,GOAL_Y0,44,GOAL_Y1-GOAL_Y0);
+      ctx.strokeStyle=col; ctx.lineWidth=9;
+      ctx.beginPath(); ctx.moveTo(gx,GOAL_Y0); ctx.lineTo(gx,GOAL_Y1); ctx.stroke();
+      ctx.fillStyle=col;
+      ctx.beginPath(); ctx.arc(gx,GOAL_Y0,11,0,TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(gx,GOAL_Y1,11,0,TAU); ctx.fill();
+    }
+  }
+  if (gameMode==='gems'){
+    ctx.fillStyle='#6d4c41';
+    ctx.beginPath(); ctx.arc(800,800,86,0,TAU); ctx.fill();
+    ctx.fillStyle='#ab47bc';
+    for (let i=0;i<7;i++){ const a=i/7*TAU;
+      ctx.beginPath();
+      ctx.moveTo(800+Math.cos(a)*44-13,800+Math.sin(a)*44+16);
+      ctx.lineTo(800+Math.cos(a)*44,800+Math.sin(a)*44-34);
+      ctx.lineTo(800+Math.cos(a)*44+13,800+Math.sin(a)*44+16);
+      ctx.closePath(); ctx.fill(); }
+  }
+  // pickups (power cubes and gems)
   for (const p of pickups){
     const bob = Math.sin(p.bob)*4;
     ctx.save(); ctx.translate(p.x, p.y+bob); ctx.rotate(matchTime*2.2);
-    ctx.shadowColor = '#69f0ae'; ctx.shadowBlur = 16;
-    ctx.fillStyle = '#00e676'; roundRect(-13,-13,26,26,6); ctx.fill();
-    ctx.shadowBlur = 0; ctx.fillStyle = '#b9f6ca'; roundRect(-13,-13,26,11,6); ctx.fill();
+    if (p.kind==='gem'){
+      ctx.shadowColor = '#ea80fc'; ctx.shadowBlur = 16;
+      ctx.fillStyle = '#ab47bc';
+      ctx.beginPath(); ctx.moveTo(0,-19); ctx.lineTo(13,0); ctx.lineTo(0,19);
+      ctx.lineTo(-13,0); ctx.closePath(); ctx.fill();
+      ctx.shadowBlur = 0; ctx.fillStyle = '#e1bee7';
+      ctx.beginPath(); ctx.moveTo(0,-19); ctx.lineTo(7,0); ctx.lineTo(0,8);
+      ctx.lineTo(-7,0); ctx.closePath(); ctx.fill();
+    } else {
+      ctx.shadowColor = '#69f0ae'; ctx.shadowBlur = 16;
+      ctx.fillStyle = '#00e676'; roundRect(-13,-13,26,26,6); ctx.fill();
+      ctx.shadowBlur = 0; ctx.fillStyle = '#b9f6ca'; roundRect(-13,-13,26,11,6); ctx.fill();
+    }
     ctx.restore();
   }
   // crates
@@ -1608,7 +1988,16 @@ function draw(){
     ctx.fillStyle='#90a4ae'; roundRect(w.x,w.y,w.w,Math.min(20,w.h*0.4),10); ctx.fill();
     ctx.strokeStyle='rgba(38,50,56,.6)'; ctx.lineWidth=3; roundRect(w.x,w.y,w.w,w.h,10); ctx.stroke();
   }
-  // entities (sorted by y)
+  if (gameMode==='soccer' && ball){
+    ctx.fillStyle='#ffffff';
+    ctx.beginPath(); ctx.arc(ball.x,ball.y,21,0,TAU); ctx.fill();
+    ctx.strokeStyle='#37474f'; ctx.lineWidth=3; ctx.stroke();
+    ctx.fillStyle='#212121';
+    for (let i=0;i<5;i++){ const a=i/5*TAU+matchTime;
+      ctx.beginPath(); ctx.arc(ball.x+Math.cos(a)*11,ball.y+Math.sin(a)*11,5.5,0,TAU); ctx.fill(); }
+  }
+  // entities
+  const sorted = [...entities].sort((a,b)=>a.y-b.y);
   const visible = entities.filter(e=>e.alive && !isHiddenFrom(e,player))
                           .sort((a,b)=>a.y-b.y);
   for (const e of visible) drawEntity(e);
@@ -1716,12 +2105,19 @@ function drawScreenHud(zone){
   ctx.beginPath(); ctx.rect(mx,my,ms,ms);
   ctx.arc(mx+zone.x*k, my+zone.y*k, zone.r*k, 0, TAU, true);
   ctx.fillStyle='rgba(230,81,0,.60)'; ctx.fill('evenodd');
+  if (gameMode==='soccer' && ball){
+    ctx.fillStyle='#ffffff';
+    ctx.beginPath(); ctx.arc(mx+ball.x*k,my+ball.y*k,4,0,TAU); ctx.fill();
+    ctx.strokeStyle='#212121'; ctx.lineWidth=1.5; ctx.stroke();
+  }
   for (const e of entities){
     if (!e.alive) continue;
     if (!e.isPlayer && isHiddenFrom(e,player)) continue;
     if (!e.isPlayer && matchTime-e.lastShot>2.5 && dist(e,player)>430) continue;
-    ctx.fillStyle = e.isPlayer ? '#ffd54f' : '#ff5252';
-    ctx.beginPath(); ctx.arc(mx+e.x*k, my+e.y*k, e.isPlayer?4.5:3.5, 0, TAU); ctx.fill();
+    ctx.fillStyle = e.isPlayer ? '#ffd54f'
+      : gameMode==='showdown' ? '#ff5252'
+      : e.isBoss ? '#ff6d00' : e.team===0 ? '#42a5f5' : '#ff5252';
+    ctx.beginPath(); ctx.arc(mx+e.x*k, my+e.y*k, e.isBoss?6:e.isPlayer?4.5:3.5, 0, TAU); ctx.fill();
   }
   ctx.restore();
   ctx.strokeStyle='rgba(255,255,255,.5)'; ctx.lineWidth=2.5; roundRect(mx,my,ms,ms,14); ctx.stroke();
@@ -1766,7 +2162,7 @@ function drawScreenHud(zone){
 let threeReady=false, renderer3=null, scene3=null, camera3=null, sun3=null;
 let arenaGroup=null, entityModels=new Map(), crateMeshes=[], bulletPool=[], pickupPool=[];
 let gasMesh=null, gasRing=null, particlePoints=null, demoModels=[], clouds3=[];
-let fireInner=null, flameCones=[];
+let fireInner=null, flameCones=[], ballMesh=null;
 let cam3x=null, cam3z=null;
 const W2T = (x,y)=>[x-800, y-800]; // world -> three x,z
 const matCache3={};
@@ -2125,14 +2521,14 @@ function nameSprite3(e){
   return spr;
 }
 function updateNameSprite3(e,spr){
-  const key=e.name+'|'+Math.round(e.hp/e.maxHp*40)+'|'+e.cubes+'|'+(e.super>=100);
+  const key=e.name+'|'+Math.round(e.hp/e.maxHp*40)+'|'+e.cubes+'|'+e.gems+'|'+(e.super>=100);
   if (spr.userData.lastKey===key) return;
   spr.userData.lastKey=key;
   const c=spr.userData.cv.getContext('2d');
   c.clearRect(0,0,256,72);
   c.font='900 27px system-ui, sans-serif'; c.textAlign='center';
   c.lineWidth=6; c.strokeStyle='rgba(0,0,0,.65)';
-  const label=e.name+(e.cubes?'  ['+e.cubes+']':'');
+  const label=e.name+(e.cubes?'  ['+e.cubes+']':'')+(gameMode==='gems'&&e.gems?'  GEMS '+e.gems:'');
   c.strokeText(label,128,28);
   c.fillStyle=e.isPlayer?'#ffd54f':'#ffffff'; c.fillText(label,128,28);
   c.fillStyle='rgba(0,0,0,.6)';
@@ -2218,6 +2614,47 @@ function buildArena3(){
   for (const [w,d,x,z] of [[1620,9,0,-800],[1620,9,0,800],[9,1620,-800,0],[9,1620,800,0]]){
     mesh3(new THREE.BoxGeometry(w,10,d),'#8d6e63',x,52,z,arenaGroup);
     mesh3(new THREE.BoxGeometry(w,10,d),'#795548',x,26,z,arenaGroup);
+  }
+  // soccer goals (blue defends left, red defends right)
+  if (gameMode==='soccer'){
+    for (const side of [0,1]){
+      const gx = side===0 ? -748 : 748;
+      const col = side===0 ? '#42a5f5' : '#ef5350';
+      for (const gz of [-110,110])
+        mesh3(new THREE.CylinderGeometry(9,9,150,20),col,gx,75,gz,arenaGroup,0.4);
+      const bar=mesh3(new THREE.CylinderGeometry(9,9,238,20),col,gx,150,0,arenaGroup,0.4);
+      bar.rotation.x=Math.PI/2;
+      const net=new THREE.Mesh(new THREE.BoxGeometry(70,148,224),
+        new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.16,
+          side:THREE.DoubleSide,depthWrite:false}));
+      net.position.set(gx+(side===0?-38:38),74,0);
+      arenaGroup.add(net);
+      mesh3(new THREE.BoxGeometry(10,4,224),col,gx,2,0,arenaGroup);
+    }
+    // center circle + halfway line
+    const circle=new THREE.Mesh(new THREE.TorusGeometry(150,3.5,8,64),
+      new THREE.MeshBasicMaterial({color:0xffffff}));
+    circle.rotation.x=Math.PI/2; circle.position.y=3;
+    arenaGroup.add(circle);
+    mesh3(new THREE.BoxGeometry(6,3,1500),'#ffffff',0,2,0,arenaGroup);
+  }
+  // gem mine in the middle (Gem Grab)
+  if (gameMode==='gems'){
+    mesh3(new THREE.CylinderGeometry(86,104,30,28),'#6d4c41',0,15,0,arenaGroup);
+    mesh3(new THREE.CylinderGeometry(58,72,24,28),'#4e342e',0,38,0,arenaGroup);
+    for (let i=0;i<7;i++){
+      const a=i/7*TAU;
+      const crystal=mesh3(new THREE.ConeGeometry(15,rand(64,104),6),'#ab47bc',
+        Math.cos(a)*38,78,Math.sin(a)*38,arenaGroup,0.25);
+      crystal.rotation.set(Math.sin(a)*0.35,0,-Math.cos(a)*0.35);
+      crystal.material=crystal.material.clone();
+      crystal.material.emissive=new THREE.Color(0x8e24aa);
+      crystal.material.emissiveIntensity=0.55;
+    }
+    const big=mesh3(new THREE.ConeGeometry(24,132,6),'#ce93d8',0,104,0,arenaGroup,0.2);
+    big.material=big.material.clone();
+    big.material.emissive=new THREE.Color(0xab47bc);
+    big.material.emissiveIntensity=0.7;
   }
   // crates
   crateMeshes=crates.map(c=>{
@@ -2318,6 +2755,19 @@ function init3D(){
   gasRing=new THREE.Mesh(new THREE.TorusGeometry(1,0.014,8,72),
     new THREE.MeshBasicMaterial({color:0xff6d00}));
   gasRing.rotation.x=Math.PI/2; gasRing.position.y=8; scene3.add(gasRing);
+  ballMesh=new THREE.Group();
+  const ballCore=new THREE.Mesh(new THREE.SphereGeometry(24,36,26),
+    new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.45}));
+  ballCore.castShadow=true; ballMesh.add(ballCore);
+  for (let i=0;i<9;i++){
+    const a=i/9*TAU, b=(i%3-1)*0.75;
+    const patch=new THREE.Mesh(new THREE.SphereGeometry(8.5,20,14),
+      new THREE.MeshStandardMaterial({color:0x212121,roughness:0.5}));
+    patch.position.set(Math.cos(a)*Math.cos(b)*21,Math.sin(b)*21,Math.sin(a)*Math.cos(b)*21);
+    ballMesh.add(patch);
+  }
+  ballMesh.visible=false;
+  scene3.add(ballMesh);
   const flameGeo=new THREE.ConeGeometry(30,150,20);
   const flameCols=[0xff5722,0xff9800,0xffc107,0xe53935];
   for (let i=0;i<84;i++){
@@ -2336,6 +2786,7 @@ function init3D(){
   for (let i=0;i<48;i++){
     const p=new THREE.Mesh(cubeGeo,new THREE.MeshStandardMaterial({
       color:0x00e676,emissive:0x00c853,emissiveIntensity:0.55,roughness:0.3}));
+    p.material=p.material.clone();
     p.visible=false; p.castShadow=true; scene3.add(p); pickupPool.push(p);
   }
   // particles as points
@@ -2397,6 +2848,15 @@ function render3D(){
   camera3.lookAt(tx,0,tz-36);
   sun3.position.set(tx+620,980,tz+360);
   sun3.target.position.set(tx,0,tz);
+  if (ballMesh){
+    ballMesh.visible = gameMode==='soccer' && !!ball;
+    if (ballMesh.visible){
+      const [bx,bz]=W2T(ball.x,ball.y);
+      ballMesh.position.set(bx,25,bz);
+      ballMesh.rotation.z -= (ball.owner?0.02:ball.vx*0.00035);
+      ballMesh.rotation.x += (ball.owner?0:ball.vy*0.00035);
+    }
+  }
   // THE BIG FIRE ring closes in
   const [gx,gz]=W2T(zone.x,zone.y);
   const fireOn=zone.r<1150;
@@ -2449,7 +2909,9 @@ function render3D(){
     group.userData.head.rotation.z=moving?Math.sin(e.animT*0.5)*0.05:0;
     group.userData.weapon.position.x=36-Math.max(0,1-(matchTime-e.lastShot)*9)*7;
     group.userData.ring.material.color.set(
-      e.super>=100?'#ffea00':RARITIES[e.char.rarity].color);
+      e.super>=100 ? '#ffea00'
+      : gameMode==='showdown' ? RARITIES[e.char.rarity].color
+      : e.isBoss ? '#ff6d00' : e.team===0 ? '#42a5f5' : '#ef5350');
     shield.visible=e.shieldT>0;
     updateNameSprite3(e,spr);
   }
@@ -2473,6 +2935,13 @@ function render3D(){
     p.position.set(px,34+Math.sin(src.bob)*8,pz);
     p.rotation.y=matchTime*2.4+i;
     p.rotation.x=matchTime*1.3+i;
+    if (src.kind==='gem'){
+      p.material.color.set(0xab47bc); p.material.emissive.set(0x8e24aa);
+      p.scale.set(0.72,1.4,0.72);
+    } else {
+      p.material.color.set(0x00e676); p.material.emissive.set(0x00c853);
+      p.scale.set(1,1,1);
+    }
   });
   // particles
   const pos=particlePoints.geometry.attributes.position;
@@ -2607,8 +3076,17 @@ document.getElementById('randomBtn').addEventListener('click', () => {
   if (card) card.scrollIntoView({behavior:'smooth', block:'center'});
   beep(520,0.1,'square',0.05,420);
 });
+document.querySelectorAll('.modeBtn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    selectedMode = btn.dataset.mode;
+    document.querySelectorAll('.modeBtn').forEach(b =>
+      b.classList.toggle('active', b===btn));
+    document.getElementById('modeDesc').textContent = MODE_DESCS[selectedMode];
+    beep(700,0.08,'square',0.04);
+  });
+});
 document.getElementById('playBtn').addEventListener('click', () => {
-  if (isUnlocked(selectedCharId)) startMatch(selectedCharId);
+  if (isUnlocked(selectedCharId)) startMatch(selectedCharId, selectedMode);
 });
 document.getElementById('unlockBtn').addEventListener('click', unlockSelected);
 renderRoster();
@@ -2629,8 +3107,8 @@ document.getElementById('boxBtn').addEventListener('click', () => {
 document.getElementById('againBtn').addEventListener('click', () => {
   if (endInfo && endInfo.box && !endInfo.boxOpened){
     claimBoxIfPending();
-    setTimeout(() => startMatch(chosenCharId), 1400); // let Zen see the prize first
-  } else startMatch(chosenCharId);
+    setTimeout(() => startMatch(chosenCharId, gameMode), 1400); // let Zen see the prize first
+  } else startMatch(chosenCharId, gameMode);
 });
 document.getElementById('heroBtn').addEventListener('click', () => {
   claimBoxIfPending();
