@@ -534,7 +534,7 @@ const MODE_DESCS = {
   showdown:'Solo showdown: 10 fighters, ring of fire, last one standing wins!',
   team:'Team Battle 3v3: you + 2 teammates vs 3 enemies. First team to 10 KOs wins!',
   gems:'Gem Grab 3v3: collect gems from the mine. Hold 10 gems to start the countdown!',
-  boss:'Boss Fight: you + 2 teammates vs one giant boss. You share 9 lives — beat the boss!',
+  boss:'Boss Fight: you + 2 teammates vs one giant boss. You share 12 lives — beat the boss!',
   soccer:'Soccer 3v3: dribble the ball and shoot to kick it into the red goal. First to 2 goals wins!',
 };
 const sameTeam = (a,b) => gameMode!=='showdown' && a && b && a.team===b.team;
@@ -564,7 +564,7 @@ function startMatch(charId, mode){
   entities = []; bullets = []; particles = []; pickups = []; floaters = []; feed = [];
   matchTime = 0; shake = 0; endInfo = null;
   teamKOs = [0,0]; gemSpawnT = 2.5; gemCountdown = {team:-1, t:0};
-  bossLives = 9; bossRef = null;
+  bossLives = 12; bossRef = null;
   soccerScore = [0,0];
   ball = { x:800, y:800, vx:0, vy:0, owner:null, kickCd:0, lastKicker:null };
   const usedIds = new Set();
@@ -607,9 +607,9 @@ function startMatch(charId, mode){
     bossRef.isBoss = true;
     bossRef.name = 'BOSS ' + bossChar.name;
     bossRef.r = 52;
-    bossRef.maxHp = bossRef.hp = 65000;
+    bossRef.maxHp = bossRef.hp = 38000;
     bossRef.cfg = Object.assign({}, bossRef.cfg, {
-      speed:158, dmg:620, range:540, fireRate:0.42, reload:1.15, pellets:3, spread:0.13 });
+      speed:140, dmg:450, range:520, fireRate:0.55, reload:1.35, pellets:3, spread:0.16 });
     bossRef.ai.err = 0.10; bossRef.ai.react = 0.25;
   }
   cam.x = player.x; cam.y = player.y;
@@ -1225,10 +1225,10 @@ function update(dt){
   if (gameMode==='boss' && bossRef && bossRef.alive && state==='playing'){
     bossRef.bossAtkT -= dt;
     if (bossRef.bossAtkT<=0){
-      bossRef.bossAtkT = bossRef.hp < bossRef.maxHp*0.35 ? 4.2 : 6;
+      bossRef.bossAtkT = bossRef.hp < bossRef.maxHp*0.35 ? 5.5 : 7.5;
       floaters.push({x:bossRef.x,y:bossRef.y-90,text:'BOSS BLAST!',life:1,color:'#ffab91'});
       for (let i=0;i<14;i++)
-        spawnBullet(bossRef, i/14*TAU + matchTime, 640, 520, 430, 10, '#ffab91', 240, {splash:70});
+        spawnBullet(bossRef, i/12*TAU + matchTime, 580, 360, 400, 10, '#ffab91', 200, {splash:60});
       beep(130,0.35,'triangle',0.08,-60);
     }
   }
