@@ -129,6 +129,7 @@
 </div>
 <div id="cornerBtns">
   <button class="iconBtn" id="muteBtn" title="Sound on/off">SOUND</button>
+  <a class="iconBtn" id="spotifyBtn" href="https://open.spotify.com/track/7vg9noSnFEyPfwLiaCW4vi" target="_blank" rel="noopener" title="Play NO BATIDAO on Spotify" style="text-decoration:none">NO BATIDÃO ▶</a>
   <button class="iconBtn" id="pauseBtn" title="Pause">II</button>
 </div>
 <button id="superBtn"><br>SUPER</button>
@@ -677,14 +678,14 @@ function scheduleMusicStep(step, time){
   musicNoise(time, 0.03, s16%2?0.05:0.09, 8000);
   if (s16%4===3) musicNoise(time+0.055, 0.025, 0.07, 8000);
   // sliding 808 bass riff
-  const bassLine=[55,0,0,55, 0,0,65.4,0, 49,0,0,49, 0,73.4,0,82.4];
+  const bassLine=[43.65,0,0,43.65, 0,0,51.91,0, 38.89,0,0,38.89, 0,58.27,0,65.41]; // F minor
   const bass=bassLine[s16]*(bar===3?1.122:1);
   if (bass){
     musicNote(bass*2, time, 0.34, 'sine', 0.5, bass*1.5);
     musicNote(bass*2, time, 0.2, 'sawtooth', 0.10);
   }
   // cowbell melody (two detuned squares, phonk-style)
-  const riff=[932,0,932,0, 1245,0,932,0, 831,0,831,0, 1109,0,1245,0];
+  const riff=[698,0,698,0, 831,0,698,0, 622,0,622,0, 932,0,831,0]; // F minor cowbell
   const note=riff[s16]*(bar===1?0.891:bar===2?1.059:1);
   if (note){
     musicNote(note, time, 0.13, 'square', 0.07);
@@ -705,7 +706,7 @@ function startMusic(){
     }
     musicStep = 0;
     musicNextTime = audio.currentTime + 0.06;
-    const stepDur = 60/140/4; // 140 BPM phonk, 16th notes
+    const stepDur = 60/130/4; // 130 BPM like NO BATIDAO, 16th notes
     musicTimer = setInterval(()=>{
       if (!audio || muted) return;
       while (musicNextTime < audio.currentTime + 0.28){
