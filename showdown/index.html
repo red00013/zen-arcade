@@ -769,8 +769,8 @@ function makeEntity(ch, x, y, isPlayer){
     team:0, gems:0, respawnT:0, spawnX:x, spawnY:y, isBoss:false, bossAtkT:3,
     dashT:0, dashX:0, dashY:0, poisonT:0, shieldT:0, boostT:0, giantT:0,
     burnT:0, burnDps:0, burnSrc:null, venomT:0, venomDps:0, venomSrc:null, slowT:0, animT:rand(0,TAU),
-    ai:{ think:rand(0,0.2), tx:x, ty:y, enemy:null, crate:null, strafe:1, err:rand(0.13,0.26),
-         aggro:rand(0.5,1), react:rand(0.35,0.8), seenT:0,
+    ai:{ think:rand(0,0.2), tx:x, ty:y, enemy:null, crate:null, strafe:1, err:rand(0.05,0.13),
+         aggro:rand(0.5,1), react:rand(0.15,0.4), seenT:0, dodgeT:0, dodgeX:0, dodgeY:0,
          stuckT:0, lastX:x, lastY:y, detourT:0, detourX:0, detourY:0 } };
 }
 
@@ -1128,19 +1128,28 @@ function isHiddenFrom(e, observer){
 function botThink(e, zone){
   const ai = e.ai;
   // find nearest visible enemy
-  let enemy = null, bestD = 1e9;
+  let enemy = null, bestD = 1e9, bestScore = 1e9;
   for (const o of entities){
     if (o===e || !o.alive || sameTeam(o,e) || isHiddenFrom(o,e)) continue;
     const d = dist(e,o);
-    if (d < bestD){ bestD = d; enemy = o; }
+    let score = d
+      - (1 - o.hp/o.maxHp) * 320            // finish weak enemies
+      - (o.gems||0) * 90                     // hunt gem carriers
+      - (ball && ball.owner===o ? 260 : 0)   // pressure the ball carrier
+      - (o.isPlayer ? 40 : 0);
+    // teammates focus the same target
+    for (const mate of entities)
+      if (mate!==e && mate.alive && sameTeam(mate,e) && mate.ai && mate.ai.enemy===o)
+        score -= 120;
+    if (score < bestScore){ bestScore = score; bestD = d; enemy = o; }
   }
-  const aggroRange = gameMode==='showdown' ? (matchTime < 12 ? 280 : 560)
-                   : gameMode==='boss' ? 980 : 680;
+  const aggroRange = gameMode==='showdown' ? (matchTime < 12 ? 340 : 680)
+                   : gameMode==='boss' ? 980 : 760;
   ai.enemy = (enemy && bestD < aggroRange) ? enemy : null;
   if (ai.enemy) ai.seenT += 0.15; else ai.seenT = 0;
 
   const distToZoneEdge = Math.hypot(e.x-zone.x, e.y-zone.y) - zone.r;
-  if (distToZoneEdge > -70){ // get inside the gas ring
+  if (distToZoneEdge > -190){ // get inside the fire ring early
     const a = Math.atan2(zone.y-e.y, zone.x-e.x);
     ai.tx = e.x + Math.cos(a)*260; ai.ty = e.y + Math.sin(a)*260; ai.crate = null;
     return;
@@ -1148,9 +1157,17 @@ function botThink(e, zone){
   if (ai.enemy){
     const d = dist(e, ai.enemy);
     const wantRange = clamp(e.cfg.range*0.68, 200, 380);
-    if (!e.isBoss && e.hp < e.maxHp*0.28 && d < 300){ // run away!
+    if (!e.isBoss && (e.hp < e.maxHp*0.34 || e.ammo===0) && d < 380){
+      // retreat toward cover / a bush to heal and reload
+      let cover = null, coverD = 1e9;
+      for (const b of bushes){
+        const cx = b.x+b.w/2, cy = b.y+b.h/2;
+        const cd = Math.hypot(cx-e.x, cy-e.y);
+        if (cd < coverD){ coverD = cd; cover = {x:cx, y:cy}; }
+      }
       const a = angleTo(ai.enemy, e);
-      ai.tx = e.x + Math.cos(a)*300; ai.ty = e.y + Math.sin(a)*300;
+      if (cover && coverD < 560){ ai.tx = cover.x; ai.ty = cover.y; }
+      else { ai.tx = e.x + Math.cos(a)*340; ai.ty = e.y + Math.sin(a)*340; }
     } else {
       if (Math.random()<0.25) ai.strafe *= -1;
       const a = angleTo(e, ai.enemy) + ai.strafe*Math.PI/2;
@@ -1191,6 +1208,9 @@ function botThink(e, zone){
     ai.crate = null; return;
   }
   if (gameMode==='gems'){
+    if (e.gems>=6 && ai.enemy){ // rich carrier: fall back, don't die and drop them
+      ai.tx = e.spawnX; ai.ty = e.spawnY; ai.crate = null; return;
+    }
     if (gemCountdown.team===e.team && e.gems>0){ // protect the gems at base
       ai.tx = e.spawnX; ai.ty = e.spawnY; ai.crate = null; return;
     }
@@ -1256,7 +1276,35 @@ function botAct(e, dt, zone){
   const dx = tx-e.x, dy = ty-e.y, d = Math.hypot(dx,dy);
   let mx = 0, my = 0;
   if (d > 26){ mx = dx/d; my = dy/d; }
-  moveEntity(e, mx, my, dt, ai.enemy ? 0.85 : 1);
+  // dodge bullets heading at me
+  if (ai.dodgeT > 0) ai.dodgeT -= dt;
+  for (const b of bullets){
+    if (b.owner===e || sameTeam(b.owner, e)) continue;
+    const relX = e.x-b.x, relY = e.y-b.y;
+    const bd = Math.hypot(relX, relY);
+    if (bd > 300 || bd < 1) continue;
+    const bs = Math.hypot(b.vx, b.vy) || 1;
+    const toward = (b.vx*relX + b.vy*relY) / (bs*bd);
+    if (toward > 0.92){
+      const side = (b.vx*relY - b.vy*relX) > 0 ? 1 : -1;
+      ai.dodgeX = -b.vy/bs*side; ai.dodgeY = b.vx/bs*side;
+      ai.dodgeT = 0.32;
+      break;
+    }
+  }
+  if (ai.dodgeT > 0){ mx = ai.dodgeX; my = ai.dodgeY; }
+  // steer around walls instead of running into them
+  if ((mx||my) && pointBlocked(e.x+mx*72, e.y+my*72)){
+    const px = -my, py = mx;
+    if (!pointBlocked(e.x+px*72, e.y+py*72)){ mx = px; my = py; }
+    else if (!pointBlocked(e.x-px*72, e.y-py*72)){ mx = -px; my = -py; }
+  }
+  // avoid ponds (they slow you down) unless target is inside one
+  if ((mx||my) && inPond({x:e.x+mx*80, y:e.y+my*80}) && !inPond({x:tx, y:ty})){
+    const px = -my, py = mx;
+    if (!inPond({x:e.x+px*80, y:e.y+py*80})){ mx = px; my = py; }
+  }
+  moveEntity(e, mx, my, dt, ai.enemy ? 0.92 : 1);
   ai.stuckT += dt;
   if (ai.stuckT > 0.8){
     const moved = Math.hypot(e.x-ai.lastX, e.y-ai.lastY);
@@ -1283,11 +1331,20 @@ function botAct(e, dt, zone){
   // aim + shoot
   if (ai.enemy && ai.enemy.alive){
     const t = ai.enemy;
-    const lead = dist(e,t)/e.cfg.bulletSpeed * 0.75;
+    const lead = dist(e,t)/e.cfg.bulletSpeed * 0.92;
     const px = t.x + (t.mvx+t.vx)*lead, py = t.y + (t.mvy+t.vy)*lead;
     e.aim = Math.atan2(py-e.y, px-e.x) + rand(-ai.err, ai.err);
-    if (ai.seenT > ai.react && dist(e,t) < e.cfg.range*0.96 && losClear(e,t)){
-      if (e.super>=100 && dist(e,t)<330 && Math.random()<0.5) useSuper(e);
+    if (ai.seenT > ai.react && dist(e,t) < e.cfg.range*0.98 && losClear(e,t)){
+      let useIt = false;
+      if (e.super>=100){
+        const sup = e.char.super;
+        const nearby = entities.filter(o=>o.alive && !sameTeam(o,e) && dist(e,o)<300).length;
+        if ((sup==='shield'||sup==='giant'||sup==='turbo') && e.hp<e.maxHp*0.45) useIt = true;
+        else if (nearby>=2 && dist(e,t)<320) useIt = true;              // group = big Super
+        else if (t.hp<t.maxHp*0.35 && dist(e,t)<360) useIt = true;      // finish them
+        else if (dist(e,t)<300 && Math.random()<0.35) useIt = true;
+      }
+      if (useIt) useSuper(e);
       else fire(e);
     }
   } else if (ai.crate && ai.crate.alive){
