@@ -612,6 +612,12 @@ function startMatch(charId, mode){
       speed:140, dmg:450, range:520, fireRate:0.55, reload:1.35, pellets:3, spread:0.16 });
     bossRef.ai.err = 0.10; bossRef.ai.react = 0.25;
   }
+  if (gameMode==='soccer'){
+    for (const e of entities) if (e.team===1 && !e.isPlayer){
+      e.ai.err = 0.045; e.ai.react = 0.14; e.ai.aggro = 1;
+      e.cfg = Object.assign({}, e.cfg, { speed:e.cfg.speed*1.14, dmg:e.cfg.dmg*1.1 });
+    }
+  }
   if (gameMode==='gems'){ spawnRandomGem(); spawnRandomGem(); spawnRandomGem(); spawnRandomGem(); }
   cam.x = player.x; cam.y = player.y;
   state = 'playing';
@@ -955,7 +961,18 @@ function botThink(e, zone){
       else { ai.tx = e.spawnX + (e.team===0?260:-260); ai.ty = e.spawnY; }
       ai.crate = null; return;
     }
-    if (ball.owner.team!==e.team){ ai.tx = ball.owner.x; ai.ty = ball.owner.y; ai.crate = null; return; }
+    if (ball.owner.team!==e.team){
+      if (e.team===1){
+        // closest red pressures the carrier, another guards the goal mouth
+        const reds = entities.filter(o=>o.alive && o.team===1)
+          .sort((a,b)=>dist(a,ball.owner)-dist(b,ball.owner));
+        if (reds[1]===e){
+          ai.tx = 1420; ai.ty = clamp(ball.owner.y, GOAL_Y0+30, GOAL_Y1-30);
+          ai.crate = null; return;
+        }
+      }
+      ai.tx = ball.owner.x; ai.ty = ball.owner.y; ai.crate = null; return;
+    }
     ai.tx = e.spawnX + (e.team===0?420:-420); ai.ty = e.spawnY;
     ai.crate = null; return;
   }
@@ -1039,10 +1056,13 @@ function botAct(e, dt, zone){
   // soccer carrier: dribble to goal, kick when close or pressured
   if (gameMode==='soccer' && ball && ball.owner===e){
     const goalX = e.team===0 ? 1545 : 55;
-    e.aim = Math.atan2(800-e.y, goalX-e.x);
-    const goalDist = Math.hypot(goalX-e.x, 800-e.y);
+    const cornerY = e.team===1 ? (e.y<800 ? GOAL_Y1-36 : GOAL_Y0+36) : 800;
+    e.aim = Math.atan2(cornerY-e.y, goalX-e.x);
+    const goalDist = Math.hypot(goalX-e.x, cornerY-e.y);
     const pressured = ai.enemy && dist(e,ai.enemy)<190;
-    if (goalDist<470 || pressured) kickBall(e, e.isPlayer?1020:940);
+    const shootRange = e.team===1 ? 600 : 470;
+    if (goalDist<shootRange || pressured)
+      kickBall(e, e.isPlayer?1020:e.team===1?1120:940);
     return;
   }
   // aim + shoot
