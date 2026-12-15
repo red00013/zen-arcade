@@ -670,22 +670,28 @@ function musicNoise(time, dur, vol, freq){
 }
 function scheduleMusicStep(step, time){
   const bar = Math.floor(step/16) % 4, s16 = step % 16;
-  // tamborzao-style kick pattern
-  if ([0,3,6,8,11,14].includes(s16))
-    musicNote(150, time, 0.16, 'sine', 0.55, 48);
-  // clap/snare
-  if (s16===4 || s16===12) musicNoise(time, 0.13, 0.20, 1400);
-  // hats
-  if (s16%2===0) musicNoise(time, 0.035, s16%4===2?0.10:0.055, 7000);
-  // deep funk bass riff (F# minor)
-  const bassLine = [92.5,0,92.5,0, 110,0,92.5,0, 82.4,0,82.4,0, 98,0,123.5,0];
-  const bass = bassLine[s16] * (bar===3 ? 1.122 : 1);
-  if (bass) musicNote(bass, time, 0.20, 'sawtooth', 0.16);
-  // cowbell-style synth riff
-  const riff = [740,0,0,880, 0,740,0,0, 659,0,740,0, 988,0,880,0];
-  const note = riff[s16] * (bar===2 ? 0.891 : 1);
-  if (note && bar!==0 || (note && s16%8===0))
-    musicNote(note, time, 0.11, 'square', 0.055);
+  // Brazilian phonk style: heavy distorted 808 + cowbell, like No Batidao
+  if ([0,3,6,10,12].includes(s16))
+    musicNote(160, time, 0.18, 'sine', 0.7, 44);
+  if (s16===4 || s16===12) musicNoise(time, 0.12, 0.22, 1600);
+  musicNoise(time, 0.03, s16%2?0.05:0.09, 8000);
+  if (s16%4===3) musicNoise(time+0.055, 0.025, 0.07, 8000);
+  // sliding 808 bass riff
+  const bassLine=[55,0,0,55, 0,0,65.4,0, 49,0,0,49, 0,73.4,0,82.4];
+  const bass=bassLine[s16]*(bar===3?1.122:1);
+  if (bass){
+    musicNote(bass*2, time, 0.34, 'sine', 0.5, bass*1.5);
+    musicNote(bass*2, time, 0.2, 'sawtooth', 0.10);
+  }
+  // cowbell melody (two detuned squares, phonk-style)
+  const riff=[932,0,932,0, 1245,0,932,0, 831,0,831,0, 1109,0,1245,0];
+  const note=riff[s16]*(bar===1?0.891:bar===2?1.059:1);
+  if (note){
+    musicNote(note, time, 0.13, 'square', 0.07);
+    musicNote(note*1.51, time, 0.09, 'square', 0.035);
+  }
+  // dark synth stab every other bar
+  if (bar%2===1 && s16===0) musicNote(233, time, 0.5, 'sawtooth', 0.05);
 }
 function startMusic(){
   if (muted || musicTimer) return;
@@ -699,7 +705,7 @@ function startMusic(){
     }
     musicStep = 0;
     musicNextTime = audio.currentTime + 0.06;
-    const stepDur = 60/132/4; // 132 BPM, 16th notes
+    const stepDur = 60/140/4; // 140 BPM phonk, 16th notes
     musicTimer = setInterval(()=>{
       if (!audio || muted) return;
       while (musicNextTime < audio.currentTime + 0.28){
