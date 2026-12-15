@@ -406,50 +406,172 @@ function randomBotCharacter(usedIds){
   return pool[Math.floor(Math.random()*pool.length)];
 }
 
-/* ---------- map ---------- */
+/* ---------- map: 144 battlefields (12 themes x 12 layouts), random each match ---------- */
+const MAP_THEMES = [
+  {name:'Meadow',   ground:'#3f9142', speck:'rgba(27,94,32,.5)',   speck2:'rgba(129,199,132,.45)', path:'rgba(161,136,127,.75)', sky:'#87bfe8', fog:'#a8cdea', leaf:['#2e7d32','#388e3c','#43a047','#1b5e20'], pond:0x29b6f6, cap:'#90a4ae'},
+  {name:'Desert',   ground:'#e0b96a', speck:'rgba(160,110,40,.5)', speck2:'rgba(255,230,160,.5)',  path:'rgba(190,140,70,.8)',   sky:'#ffe0b2', fog:'#ffecb3', leaf:['#7a9a3d','#8fae4a','#6b8a33','#5d7a2c'], pond:0x4fc3f7, cap:'#bcaaa4'},
+  {name:'Snow',     ground:'#eef4f8', speck:'rgba(160,190,215,.55)',speck2:'rgba(255,255,255,.7)', path:'rgba(180,205,230,.8)',  sky:'#cfe8f7', fog:'#e3f2fd', leaf:['#4a7a8c','#5d93a8','#3d6b7d','#6fa8bd'], pond:0xb3e5fc, cap:'#b0bec5'},
+  {name:'Lava',     ground:'#4a3230', speck:'rgba(20,10,10,.6)',   speck2:'rgba(255,110,40,.45)',  path:'rgba(90,50,40,.85)',    sky:'#5d2a2a', fog:'#7a3a30', leaf:['#6d3b2a','#7d4630','#5d3020','#8a5138'], pond:0xff6d00, cap:'#6d4c41'},
+  {name:'Beach',    ground:'#f2dd9e', speck:'rgba(200,165,90,.5)', speck2:'rgba(255,248,210,.6)',  path:'rgba(120,200,220,.55)', sky:'#8fd8f2', fog:'#c8f0fa', leaf:['#2e9e6b','#3db87d','#268a5c','#54cc8f'], pond:0x26c6da, cap:'#ffe0b2'},
+  {name:'Forest',   ground:'#2d6a35', speck:'rgba(15,50,20,.6)',   speck2:'rgba(90,160,90,.45)',   path:'rgba(110,80,55,.8)',    sky:'#9fc9a8', fog:'#b8d8bc', leaf:['#1b5e20','#2e7d32','#14532d','#388e3c'], pond:0x29b6f6, cap:'#795548'},
+  {name:'Night',    ground:'#2c3a5e', speck:'rgba(15,20,45,.6)',   speck2:'rgba(140,160,230,.4)',  path:'rgba(80,95,140,.8)',    sky:'#141c3a', fog:'#232f52', leaf:['#2a4a6b','#35597d','#1f3a56','#40688f'], pond:0x5e7ce6, cap:'#5c6bc0'},
+  {name:'Candy',    ground:'#f8c8dc', speck:'rgba(230,120,170,.5)',speck2:'rgba(255,255,255,.65)', path:'rgba(190,240,220,.8)',  sky:'#ffe3f2', fog:'#fff0f8', leaf:['#f06292','#ba68c8','#4db6ac','#ffb74d'], pond:0xba68c8, cap:'#f48fb1'},
+  {name:'Autumn',   ground:'#b8763a', speck:'rgba(130,70,25,.55)', speck2:'rgba(240,170,80,.5)',   path:'rgba(150,100,60,.85)',  sky:'#ffd9a8', fog:'#ffe8c4', leaf:['#d84315','#ef6c00','#c62828','#f9a825'], pond:0x4fc3f7, cap:'#8d6e63'},
+  {name:'Jungle',   ground:'#1f7a4d', speck:'rgba(10,70,40,.6)',   speck2:'rgba(110,220,150,.45)', path:'rgba(140,110,70,.8)',   sky:'#a8e6c8', fog:'#c4f2da', leaf:['#0d6e3f','#149a58','#0a5c34','#1db56b'], pond:0x26a69a, cap:'#6d4c41'},
+  {name:'Space',    ground:'#3a3f5c', speck:'rgba(20,22,45,.65)',  speck2:'rgba(200,210,255,.55)', path:'rgba(110,120,170,.8)',  sky:'#0b0e24', fog:'#1c2142', leaf:['#5e6bb8','#7a86d6','#48529c','#95a2e8'], pond:0x7c4dff, cap:'#7986cb'},
+  {name:'Crystal',  ground:'#7fc8bc', speck:'rgba(40,130,120,.5)', speck2:'rgba(220,255,248,.6)',  path:'rgba(200,230,255,.75)', sky:'#c8f4ee', fog:'#e0faf6', leaf:['#26a69a','#4db6ac','#00897b','#80cbc4'], pond:0x00e5ff, cap:'#b2dfdb'},
+];
+const MAP_LAYOUTS = ['Crossroads','Maze','Fortress','Ring','Lanes','Corners',
+                     'Scatter','Checker','Spiral','Twin Towers','Garden','Arena'];
+let battlefieldId = 1, mapTheme = MAP_THEMES[0], mapLayoutName = MAP_LAYOUTS[0];
+function seededRng(seed){
+  let a = seed * 2654435761 >>> 0;
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
 let walls = [], bushes = [], crates = [];
-const PONDS = [{x:335,y:335,r:118},{x:1265,y:1265,r:118}];
-const TREES = [[150,150],[1450,150],[150,1450],[1450,1450],[800,120],[120,800],[1480,800],[800,1480],
+let PONDS = [{x:335,y:335,r:118},{x:1265,y:1265,r:118}];
+let TREES = [[150,150],[1450,150],[150,1450],[1450,1450],[800,120],[120,800],[1480,800],[800,1480],
                [520,240],[1080,240],[520,1360],[1080,1360],[240,520],[1360,1080],[240,1080],[1360,520]]
               .map(([x,y],i)=>({x,y,r:44+(i%3)*9}));
-const ROCKS = [[620,300,26],[980,1300,30],[300,980,24],[1300,620,28],[560,1240,22],[1040,360,24],[1240,1040,20],[360,560,20]]
+let ROCKS = [[620,300,26],[980,1300,30],[300,980,24],[1300,620,28],[560,1240,22],[1040,360,24],[1240,1040,20],[360,560,20]]
               .map(([x,y,r])=>({x,y,r}));
 const inPond = e => PONDS.some(p=>Math.hypot(e.x-p.x,e.y-p.y)<p.r);
 function makeMap() {
-  walls = [
-    {x:760,y:300,w:80,h:220},{x:760,y:1080,w:80,h:220},
-    {x:300,y:760,w:220,h:80},{x:1080,y:760,w:220,h:80},
-    {x:430,y:430,w:70,h:70},{x:1100,y:430,w:70,h:70},
-    {x:430,y:1100,w:70,h:70},{x:1100,y:1100,w:70,h:70},
-    {x:180,y:180,w:160,h:56},{x:1260,y:180,w:160,h:56},
-    {x:180,y:1364,w:160,h:56},{x:1260,y:1364,w:160,h:56},
-    {x:686,y:686,w:56,h:56},{x:858,y:686,w:56,h:56},{x:686,y:858,w:56,h:56},{x:858,y:858,w:56,h:56},
-  ];
-  bushes = [
-    {x:120,y:420,w:200,h:110},{x:1280,y:420,w:200,h:110},
-    {x:120,y:1070,w:200,h:110},{x:1280,y:1070,w:200,h:110},
-    {x:560,y:150,w:190,h:100},{x:850,y:1350,w:190,h:100},
-    {x:150,y:745,w:110,h:190},{x:1340,y:745,w:110,h:190},
-    {x:600,y:600,w:150,h:95},{x:850,y:905,w:150,h:95},
-    {x:600,y:905,w:150,h:95},{x:850,y:600,w:150,h:95},
-    {x:690,y:60,w:220,h:90},{x:690,y:1450,w:220,h:90},
-  ];
-  const crateSpots = [
-    [800,620],[800,980],[620,800],[980,800],[465,300],[1135,300],[465,1300],[1135,1300],
-    [260,620],[1340,620],[260,980],[1340,980],[800,180],[800,1420],[180,800],[1420,800],
-    [560,560],[1040,1040],[1040,560],[560,1040],
-  ];
-  crates = crateSpots.map(([x,y]) => ({x, y, r:30, hp:1400, maxHp:1400, alive:true, hitFlash:0}));
-  if (gameMode==='soccer'){
-    // open pitch: clear goal lanes, center circle and kickoff spot
-    walls = walls.filter(w => !(w.y>=680 && w.y<=920) && !(w.x>=640 && w.x<=960 && w.y>=640 && w.y<=960));
-    bushes = bushes.filter(b => !(b.y>=680 && b.y<=950 && (b.x<300 || b.x>1200)));
-    crates = crates.filter(c => Math.hypot(c.x-800,c.y-800)>240 &&
-      !(Math.abs(c.y-800)<90 && (c.x<320 || c.x>1280)));
+  battlefieldId = 1 + Math.floor(Math.random() * 144);
+  mapTheme = MAP_THEMES[(battlefieldId - 1) % 12];
+  const layout = Math.floor((battlefieldId - 1) / 12);
+  mapLayoutName = MAP_LAYOUTS[layout];
+  const rng = seededRng(battlefieldId * 7919 + 13);
+  const R = (lo, hi) => lo + rng() * (hi - lo);
+  walls = []; bushes = []; crates = [];
+  const wall = (x, y, w, h) => walls.push({x, y, w, h});
+  const wall4 = (x, y, w, h) => { // 4-way symmetry
+    wall(x, y, w, h); wall(1600 - x - w, y, w, h);
+    wall(x, 1600 - y - h, w, h); wall(1600 - x - w, 1600 - y - h, w, h);
+  };
+  const bush4 = (x, y, w, h) => {
+    bushes.push({x, y, w, h}, {x:1600-x-w, y, w, h},
+                {x, y:1600-y-h, w, h}, {x:1600-x-w, y:1600-y-h, w, h});
+  };
+  const crate4 = (x, y) => {
+    crates.push({x, y}, {x:1600-x, y}, {x, y:1600-y}, {x:1600-x, y:1600-y});
+  };
+  const j = () => Math.round(R(-45, 45));
+  if (layout === 0) {          // Crossroads
+    wall(760, 250 + j(), 80, 260); wall(760, 1090 + j(), 80, 260);
+    wall(250 + j(), 760, 260, 80); wall(1090 + j(), 760, 260, 80);
+    wall4(430 + j(), 430 + j(), 70, 70);
+    bush4(120, 420, 200, 110); bush4(560, 150, 190, 100);
+    crate4(465, 300); crate4(260, 620); crates.push({x:800,y:620},{x:800,y:980},{x:620,y:800},{x:980,y:800});
+  } else if (layout === 1) {   // Maze
+    for (let i = 0; i < 3; i++) {
+      wall(200 + i * 160, 300 + (i % 2) * 140 + j(), 70, 380);
+      wall(1300 - i * 160, 920 - (i % 2) * 140 + j(), 70, 380);
+      wall(300 + (i % 2) * 140 + j(), 200 + i * 160, 380, 70);
+      wall(920 - (i % 2) * 140 + j(), 1300 - i * 160, 380, 70);
+    }
+    bush4(660, 660, 130, 130);
+    crate4(800, 300); crate4(300, 800);
+  } else if (layout === 2) {   // Fortress
+    wall(560, 560, 480, 70); wall(560, 970, 480, 70);
+    wall(560, 560, 70, 200); wall(970, 560, 70, 200);
+    wall(560, 840, 70, 200); wall(970, 840, 70, 200);
+    wall4(200 + j(), 200 + j(), 90, 90);
+    bush4(120, 700, 180, 200);
+    crate4(800, 800); crate4(350, 350);
+  } else if (layout === 3) {   // Ring
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * TAU + R(-0.06, 0.06);
+      wall(800 + Math.cos(a) * 430 - 45, 800 + Math.sin(a) * 430 - 45, 90, 90);
+    }
+    wall4(180 + j(), 180 + j(), 150, 56);
+    bush4(640, 640, 120, 120);
+    crate4(800, 800); crate4(800, 180);
+  } else if (layout === 4) {   // Lanes
+    for (const x of [330, 640, 880, 1190]) {
+      wall(x + j(), 180, 70, 480); wall(x + j(), 940, 70, 480);
+    }
+    bush4(120, 745, 110, 110);
+    crate4(485, 800); crate4(800, 420);
+  } else if (layout === 5) {   // Corners
+    wall4(160, 160, 300, 70); wall4(160, 160, 70, 300);
+    wall4(560 + j(), 560 + j(), 80, 80);
+    bush4(700, 120, 200, 110);
+    crate4(800, 800); crate4(320, 800);
+  } else if (layout === 6) {   // Scatter
+    for (let i = 0; i < 7; i++)
+      wall4(200 + rng() * 420, 200 + rng() * 420, 60 + rng() * 110, 60 + rng() * 110);
+    for (let i = 0; i < 3; i++)
+      bush4(140 + rng() * 380, 140 + rng() * 380, 150 + rng() * 90, 95 + rng() * 60);
+    for (let i = 0; i < 4; i++) crate4(260 + rng() * 420, 260 + rng() * 420);
+  } else if (layout === 7) {   // Checker
+    for (let gx = 0; gx < 4; gx++) for (let gy = 0; gy < 4; gy++) {
+      if ((gx + gy) % 2 === 0) wall(210 + gx * 320 + j(), 210 + gy * 320 + j(), 110, 110);
+      else bushes.push({x:190 + gx * 320, y:230 + gy * 320, w:170, h:100});
+    }
+    crate4(800, 800); crate4(480, 480);
+  } else if (layout === 8) {   // Spiral
+    wall(300, 300, 1000, 70); wall(1230, 300, 70, 1000);
+    wall(300, 1230, 1000, 70); wall(300, 300, 70, 700);
+    wall(560, 560, 560, 70); wall(1050, 560, 70, 480);
+    wall(560, 970, 560, 70);
+    bush4(680, 680, 110, 110);
+    crate4(800, 800); crate4(180, 800);
+  } else if (layout === 9) {   // Twin Towers
+    wall(360, 360, 200, 200); wall(1040, 1040, 200, 200);
+    wall(1040, 360, 200, 200); wall(360, 1040, 200, 200);
+    wall(735, 735, 130, 130);
+    bush4(120, 745, 150, 110);
+    crate4(800, 300); crate4(300, 800);
+  } else if (layout === 10) {  // Garden
+    wall4(430 + j(), 430 + j(), 64, 64);
+    for (let i = 0; i < 5; i++)
+      bush4(130 + rng() * 400, 130 + rng() * 400, 180 + rng() * 90, 110 + rng() * 60);
+    bush4(650, 650, 140, 140);
+    crate4(800, 800); crate4(465, 300); crate4(260, 980);
+  } else {                     // Arena (open)
+    wall4(720, 720, 70, 70);
+    wall4(200 + j(), 760, 180, 64);
+    bush4(120, 420, 200, 110);
+    crate4(800, 420); crate4(420, 800); crate4(560, 560);
   }
-  if (gameMode==='gems'){
-    walls = walls.filter(w => !(w.x>=640 && w.x<=960 && w.y>=640 && w.y<=960));
-    crates = crates.filter(c => Math.hypot(c.x-800,c.y-800)>220);
+  // shared extras
+  bush4(690, 60, 220, 90);
+  crate4(180, 800);
+  crates = crates.map(c => ({x: c.x, y: c.y, r: 30, hp: 1400, maxHp: 1400, alive: true, hitFlash: 0}));
+  // ponds / trees / rocks move around per battlefield
+  const pondCount = mapTheme.name === 'Desert' || mapTheme.name === 'Space' ? 1 : 2;
+  PONDS = [];
+  for (let i = 0; i < pondCount; i++)
+    PONDS.push({x: 300 + rng() * 1000, y: 300 + rng() * 1000, r: 95 + rng() * 45});
+  TREES = [];
+  for (let i = 0; i < 14; i++) {
+    const edge = rng();
+    const x = edge < 0.5 ? 90 + rng() * 1420 : (rng() < 0.5 ? 90 + rng() * 160 : 1350 + rng() * 160);
+    const y = edge < 0.5 ? (rng() < 0.5 ? 90 + rng() * 160 : 1350 + rng() * 160) : 90 + rng() * 1420;
+    TREES.push({x, y, r: 42 + rng() * 20});
+  }
+  ROCKS = [];
+  for (let i = 0; i < 8; i++)
+    ROCKS.push({x: 180 + rng() * 1240, y: 180 + rng() * 1240, r: 20 + rng() * 12});
+  if (gameMode === 'soccer') {
+    walls = walls.filter(w => !(w.y >= 660 && w.y <= 940) && !(w.x >= 620 && w.x <= 980 && w.y >= 620 && w.y <= 980));
+    bushes = bushes.filter(b => !(b.y >= 660 && b.y <= 970 && (b.x < 340 || b.x > 1260)));
+    crates = crates.filter(c => Math.hypot(c.x - 800, c.y - 800) > 260 &&
+      !(Math.abs(c.y - 800) < 110 && (c.x < 360 || c.x > 1240)));
+    PONDS = PONDS.filter(p => Math.abs(p.y - 800) > 260);
+  }
+  if (gameMode === 'gems') {
+    walls = walls.filter(w => !(w.x >= 620 && w.x <= 980 && w.y >= 620 && w.y <= 980));
+    crates = crates.filter(c => Math.hypot(c.x - 800, c.y - 800) > 240);
+  }
+  if (gameMode === 'boss') {
+    walls = walls.filter(w => !(w.x >= 560 && w.x <= 1040 && w.y >= 560 && w.y <= 1040));
   }
 }
 const inRect = (x,y,r) => x>=r.x && x<=r.x+r.w && y>=r.y && y<=r.y+r.h;
@@ -690,6 +812,7 @@ function startMatch(charId, mode){
   document.getElementById('paused').classList.add('hidden');
   buildMatch3();
   startMusic();
+  showBanner('Battlefield #' + battlefieldId + ': ' + mapTheme.name + ' ' + mapLayoutName);
   beep(660,0.12,'square',0.06); setTimeout(()=>beep(880,0.16,'square',0.06),130);
 }
 
@@ -2316,7 +2439,7 @@ function drawScreenHud(zone){
    wooden crates, ponds, sunlight + shadows, angled follow camera.
    Game logic stays the same; if Three.js cannot load, the drawn
    2D renderer above is used as a fallback.                     */
-let threeReady=false, renderer3=null, scene3=null, camera3=null, sun3=null;
+let threeReady=false, renderer3=null, scene3=null, camera3=null, sun3=null, groundMesh3=null;
 let arenaGroup=null, entityModels=new Map(), crateMeshes=[], bulletPool=[], pickupPool=[];
 let gasMesh=null, gasRing=null, particlePoints=null, demoModels=[], clouds3=[];
 let fireInner=null, flameCones=[], ballMesh=null;
@@ -2339,7 +2462,7 @@ function mesh3(geo, color, x,y,z, parent, rough){
 function groundTexture3(){
   const cv=document.createElement('canvas'); cv.width=cv.height=1024;
   const c=cv.getContext('2d');
-  c.fillStyle='#3f9142'; c.fillRect(0,0,1024,1024);
+  c.fillStyle=mapTheme.ground; c.fillRect(0,0,1024,1024);
   const tile=64;
   for (let x=0;x<1024;x+=tile) for (let y=0;y<1024;y+=tile){
     c.fillStyle=((x+y)/tile)%2===0?'rgba(255,255,255,.045)':'rgba(0,0,0,.05)';
@@ -2347,7 +2470,7 @@ function groundTexture3(){
   }
   for (let i=0;i<9000;i++){
     const x=Math.random()*1024, y=Math.random()*1024;
-    c.strokeStyle=Math.random()<0.5?'rgba(27,94,32,.5)':'rgba(129,199,132,.45)';
+    c.strokeStyle=Math.random()<0.5?mapTheme.speck:mapTheme.speck2;
     c.lineWidth=1.4;
     c.beginPath(); c.moveTo(x,y); c.lineTo(x+rand(-2,2),y-rand(3,7)); c.stroke();
   }
@@ -2357,7 +2480,7 @@ function groundTexture3(){
     c.beginPath(); c.arc(x,y,rand(1.5,3.4),0,TAU); c.fill();
   }
   // dirt paths + center arena (world 1600 -> texture 1024, scale .64)
-  c.fillStyle='rgba(161,136,127,.75)';
+  c.fillStyle=mapTheme.path;
   c.fillRect(486,0,52,1024); c.fillRect(0,486,1024,52);
   c.beginPath(); c.arc(512,512,212,0,TAU); c.fill();
   c.fillStyle='rgba(141,110,99,.55)';
@@ -2698,6 +2821,9 @@ function updateNameSprite3(e,spr){
 }
 function buildArena3(){
   if (!threeReady) return;
+  scene3.background=new THREE.Color(mapTheme.sky);
+  scene3.fog=new THREE.Fog(mapTheme.fog,1500,3400);
+  if (groundMesh3) groundMesh3.material.map=groundTexture3();
   if (arenaGroup){ scene3.remove(arenaGroup); }
   arenaGroup=new THREE.Group(); scene3.add(arenaGroup);
   const stoneTex=stoneTexture3(), woodTex=woodTexture3();
@@ -2705,7 +2831,7 @@ function buildArena3(){
   for (const pond of PONDS){
     const [px,pz]=W2T(pond.x,pond.y);
     const water=new THREE.Mesh(new THREE.CircleGeometry(pond.r,36),
-      new THREE.MeshStandardMaterial({color:0x29b6f6,roughness:0.15,metalness:0.35,
+      new THREE.MeshStandardMaterial({color:mapTheme.pond,roughness:0.15,metalness:0.35,
         transparent:true,opacity:0.88}));
     water.rotation.x=-Math.PI/2; water.position.set(px,2,pz);
     water.scale.set(1,0.82,1); water.receiveShadow=true;
@@ -2723,7 +2849,7 @@ function buildArena3(){
       new THREE.MeshStandardMaterial({map:tex,roughness:0.9}));
     wall.position.set(cx,43,cz); wall.castShadow=wall.receiveShadow=true;
     arenaGroup.add(wall);
-    const cap=mesh3(new THREE.BoxGeometry(w.w+14,13,w.h+14),'#90a4ae',cx,92,cz,arenaGroup);
+    const cap=mesh3(new THREE.BoxGeometry(w.w+14,13,w.h+14),mapTheme.cap,cx,92,cz,arenaGroup);
     cap.castShadow=true;
   }
   // bushes: clusters of leafy spheres
@@ -2738,7 +2864,7 @@ function buildArena3(){
       const [bx,bz]=W2T(b.x+24+fx*(b.w-48), b.y+22+fy*(b.h-44));
       const r=rand(30,46);
       const leaf=mesh3(new THREE.IcosahedronGeometry(r,3),
-        ['#2e7d32','#388e3c','#43a047','#1b5e20'][i%4],bx,r*0.62,bz,arenaGroup);
+        mapTheme.leaf[i%4],bx,r*0.62,bz,arenaGroup);
       leaf.scale.y=0.78;
     }
     bi++;
@@ -2748,8 +2874,8 @@ function buildArena3(){
     const [tx,tz]=W2T(tree.x,tree.y);
     const trunk=mesh3(new THREE.CylinderGeometry(11,16,86,9),'#5d4037',tx,43,tz,arenaGroup);
     trunk.rotation.z=rand(-0.05,0.05);
-    const layers=[[0,128,0,58,'#2e7d32'],[-34,108,10,42,'#388e3c'],
-                  [34,112,-8,44,'#43a047'],[0,158,0,40,'#66bb6a']];
+    const layers=[[0,128,0,58,mapTheme.leaf[0]],[-34,108,10,42,mapTheme.leaf[1]],
+                  [34,112,-8,44,mapTheme.leaf[2]],[0,158,0,40,mapTheme.leaf[3]]];
     for (const [lx,ly,lz,lr,col] of layers){
       const blob=mesh3(new THREE.IcosahedronGeometry(lr,3),col,tx+lx,ly,tz+lz,arenaGroup);
       blob.scale.y=0.86;
@@ -2875,10 +3001,10 @@ function init3D(){
   sun3.shadow.bias=-0.0006;
   scene3.add(sun3); scene3.add(sun3.target);
   // ground + outer meadow
-  const ground=new THREE.Mesh(new THREE.PlaneGeometry(WORLD,WORLD),
+  groundMesh3=new THREE.Mesh(new THREE.PlaneGeometry(WORLD,WORLD),
     new THREE.MeshStandardMaterial({map:groundTexture3(),roughness:1}));
-  ground.rotation.x=-Math.PI/2; ground.receiveShadow=true;
-  scene3.add(ground);
+  groundMesh3.rotation.x=-Math.PI/2; groundMesh3.receiveShadow=true;
+  scene3.add(groundMesh3);
   const outer=new THREE.Mesh(new THREE.CircleGeometry(3200,40),mat3('#2e7d32',1));
   outer.rotation.x=-Math.PI/2; outer.position.y=-3; outer.receiveShadow=true;
   scene3.add(outer);
