@@ -521,6 +521,77 @@ function beep(freq, dur, type='square', vol=0.05, slide=0){
   } catch(e){}
 }
 
+/* ---------- background music: original Brazilian funk-style beat ---------- */
+let musicTimer = null, musicStep = 0, musicNextTime = 0, musicGain = null;
+function musicNote(freq, time, dur, type, vol, slideTo){
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, time);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, time+dur);
+  g.gain.setValueAtTime(vol, time);
+  g.gain.exponentialRampToValueAtTime(0.001, time+dur);
+  o.connect(g).connect(musicGain);
+  o.start(time); o.stop(time+dur+0.02);
+}
+function musicNoise(time, dur, vol, freq){
+  const len = Math.max(1, Math.floor(audio.sampleRate*dur));
+  const buf = audio.createBuffer(1, len, audio.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i=0;i<len;i++) data[i] = Math.random()*2-1;
+  const src = audio.createBufferSource(); src.buffer = buf;
+  const filter = audio.createBiquadFilter();
+  filter.type = 'highpass'; filter.frequency.value = freq;
+  const g = audio.createGain();
+  g.gain.setValueAtTime(vol, time);
+  g.gain.exponentialRampToValueAtTime(0.001, time+dur);
+  src.connect(filter).connect(g).connect(musicGain);
+  src.start(time); src.stop(time+dur+0.02);
+}
+function scheduleMusicStep(step, time){
+  const bar = Math.floor(step/16) % 4, s16 = step % 16;
+  // tamborzao-style kick pattern
+  if ([0,3,6,8,11,14].includes(s16))
+    musicNote(150, time, 0.16, 'sine', 0.55, 48);
+  // clap/snare
+  if (s16===4 || s16===12) musicNoise(time, 0.13, 0.20, 1400);
+  // hats
+  if (s16%2===0) musicNoise(time, 0.035, s16%4===2?0.10:0.055, 7000);
+  // deep funk bass riff (F# minor)
+  const bassLine = [92.5,0,92.5,0, 110,0,92.5,0, 82.4,0,82.4,0, 98,0,123.5,0];
+  const bass = bassLine[s16] * (bar===3 ? 1.122 : 1);
+  if (bass) musicNote(bass, time, 0.20, 'sawtooth', 0.16);
+  // cowbell-style synth riff
+  const riff = [740,0,0,880, 0,740,0,0, 659,0,740,0, 988,0,880,0];
+  const note = riff[s16] * (bar===2 ? 0.891 : 1);
+  if (note && bar!==0 || (note && s16%8===0))
+    musicNote(note, time, 0.11, 'square', 0.055);
+}
+function startMusic(){
+  if (muted || musicTimer) return;
+  try {
+    if (!audio) audio = new (window.AudioContext||window.webkitAudioContext)();
+    if (audio.state==='suspended') audio.resume();
+    if (!musicGain){
+      musicGain = audio.createGain();
+      musicGain.gain.value = 0.5;
+      musicGain.connect(audio.destination);
+    }
+    musicStep = 0;
+    musicNextTime = audio.currentTime + 0.06;
+    const stepDur = 60/132/4; // 132 BPM, 16th notes
+    musicTimer = setInterval(()=>{
+      if (!audio || muted) return;
+      while (musicNextTime < audio.currentTime + 0.28){
+        scheduleMusicStep(musicStep, musicNextTime);
+        musicStep++;
+        musicNextTime += stepDur;
+      }
+    }, 90);
+  } catch(e){}
+}
+function stopMusic(){
+  if (musicTimer){ clearInterval(musicTimer); musicTimer = null; }
+}
+
 /* ---------- game state ---------- */
 let state = 'menu'; // menu | playing | paused | ending | ended
 let entities = [], bullets = [], particles = [], pickups = [], floaters = [], feed = [];
@@ -618,6 +689,7 @@ function startMatch(charId, mode){
   document.getElementById('end').classList.add('hidden');
   document.getElementById('paused').classList.add('hidden');
   buildMatch3();
+  startMusic();
   beep(660,0.12,'square',0.06); setTimeout(()=>beep(880,0.16,'square',0.06),130);
 }
 
@@ -873,6 +945,7 @@ function checkEnd(){
 }
 function showEnd(){
   state = 'ended';
+  stopMusic();
   awardMatchRewards();
   const p = endInfo.place;
   document.getElementById('endTitle').textContent =
@@ -3229,6 +3302,8 @@ document.getElementById('quitBtn').addEventListener('click', () => {
 });
 document.getElementById('muteBtn').addEventListener('click', ev => {
   muted = !muted; ev.currentTarget.textContent = muted ? 'MUTED' : 'SOUND';
+  if (muted) stopMusic();
+  else if (state==='playing') startMusic();
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
 </script>
