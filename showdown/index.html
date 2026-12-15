@@ -1046,6 +1046,7 @@ function botAct(e, dt, zone){
     }
     ai.stuckT = 0; ai.lastX = e.x; ai.lastY = e.y;
   }
+  if (!ai.enemy && (mx||my)) turnToward(e, Math.atan2(my,mx), dt);
   // soccer carrier: dribble to goal, kick when close or pressured
   if (gameMode==='soccer' && ball && ball.owner===e){
     const goalX = e.team===0 ? 1545 : 55;
@@ -1127,6 +1128,12 @@ function endPointer(ev){
 canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', endPointer);
 
+function turnToward(e, target, dt){
+  let diff = target - e.aim;
+  while (diff > Math.PI) diff -= TAU;
+  while (diff < -Math.PI) diff += TAU;
+  e.aim += diff * Math.min(1, dt*14);
+}
 function playerAct(dt){
   let mx = 0, my = 0;
   if (keys['a']||keys['arrowleft']) mx -= 1;
@@ -1141,6 +1148,9 @@ function playerAct(dt){
   moveEntity(player, mx, my, dt);
 
   const rs = sticks.right;
+  const aiming = (rs && Math.hypot(rs.dx, rs.dy) > 0.3) || (!rs && mouse.down);
+  if (!aiming && Math.hypot(mx,my) > 0.14)
+    turnToward(player, Math.atan2(my,mx), dt);
   if (rs && Math.hypot(rs.dx, rs.dy) > 0.3){
     player.aim = Math.atan2(rs.dy, rs.dx);
     if (Math.hypot(rs.dx, rs.dy) > 0.55){
@@ -1157,9 +1167,9 @@ function playerAct(dt){
                                 best.x+(best.mvx+best.vx)*lead-player.x); }
       fire(player);
     }
-  } else if (!rs){
+  } else if (!rs && mouse.down){
     player.aim = Math.atan2((mouse.y-VH/2)*(threeReady?1.32:1), mouse.x-VW/2);
-    if (mouse.down) fire(player);
+    fire(player);
   }
 }
 
@@ -2974,7 +2984,12 @@ function render3D(){
     const moving=Math.hypot(e.mvx,e.mvy)>25;
     const bob=moving?Math.abs(Math.sin(e.animT))*6:Math.sin(e.animT)*1.6;
     group.position.set(ex,bob,ez);
-    group.rotation.y=-e.aim;
+    if (group.userData.face===undefined) group.userData.face=e.aim;
+    let fdiff=e.aim-group.userData.face;
+    while (fdiff>Math.PI) fdiff-=TAU;
+    while (fdiff<-Math.PI) fdiff+=TAU;
+    group.userData.face+=fdiff*0.35;
+    group.rotation.y=-group.userData.face;
     const sc=(e.r/26)*(e.giantT>0?1.45:1);
     group.scale.set(sc,sc,sc);
     const legs=group.userData.legs;
