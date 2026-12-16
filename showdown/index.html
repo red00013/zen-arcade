@@ -430,8 +430,8 @@ const MAP_THEMES = [
   {name:'Space',    ground:'#3a3f5c', speck:'rgba(20,22,45,.65)',  speck2:'rgba(200,210,255,.55)', path:'rgba(110,120,170,.8)',  sky:'#0b0e24', fog:'#1c2142', leaf:['#5e6bb8','#7a86d6','#48529c','#95a2e8'], pond:0x7c4dff, cap:'#7986cb'},
   {name:'Crystal',  ground:'#7fc8bc', speck:'rgba(40,130,120,.5)', speck2:'rgba(220,255,248,.6)',  path:'rgba(200,230,255,.75)', sky:'#c8f4ee', fog:'#e0faf6', leaf:['#26a69a','#4db6ac','#00897b','#80cbc4'], pond:0x00e5ff, cap:'#b2dfdb'},
 ];
-const MAP_LAYOUTS = ['Crossroads','Maze','Fortress','Ring','Lanes','Corners',
-                     'Scatter','Checker','Spiral','Twin Towers','Garden','Arena'];
+const MAP_LAYOUTS = ['Crossroads','Stadium','Fortress','Ring','Lanes','Corners',
+                     'Scatter','Checker','Bridges','Twin Towers','Garden','Arena'];
 let battlefieldId = 1, mapTheme = MAP_THEMES[0], mapLayoutName = MAP_LAYOUTS[0];
 function seededRng(seed){
   let a = seed * 2654435761 >>> 0;
@@ -477,15 +477,15 @@ function makeMap() {
     wall4(430 + j(), 430 + j(), 70, 70);
     bush4(120, 420, 200, 110); bush4(560, 150, 190, 100);
     crate4(465, 300); crate4(260, 620); crates.push({x:800,y:620},{x:800,y:980},{x:620,y:800},{x:980,y:800});
-  } else if (layout === 1) {   // Maze
-    for (let i = 0; i < 3; i++) {
-      wall(200 + i * 160, 300 + (i % 2) * 140 + j(), 70, 380);
-      wall(1300 - i * 160, 920 - (i % 2) * 140 + j(), 70, 380);
-      wall(300 + (i % 2) * 140 + j(), 200 + i * 160, 380, 70);
-      wall(920 - (i % 2) * 140 + j(), 1300 - i * 160, 380, 70);
+  } else if (layout === 1) {   // Stadium (open, no twisting)
+    for (let i = 0; i < 10; i++) {
+      const a = i / 10 * TAU;
+      if (i % 5 === 0) continue; // gaps at left/right
+      wall(800 + Math.cos(a) * 520 - 55, 800 + Math.sin(a) * 420 - 40, 110, 80);
     }
-    bush4(660, 660, 130, 130);
-    crate4(800, 300); crate4(300, 800);
+    wall4(720, 720, 70, 70);
+    bush4(150, 700, 180, 200);
+    crate4(800, 800); crate4(800, 260);
   } else if (layout === 2) {   // Fortress
     wall(560, 560, 480, 70); wall(560, 970, 480, 70);
     wall(560, 560, 70, 200); wall(970, 560, 70, 200);
@@ -524,12 +524,11 @@ function makeMap() {
       else bushes.push({x:190 + gx * 320, y:230 + gy * 320, w:170, h:100});
     }
     crate4(800, 800); crate4(480, 480);
-  } else if (layout === 8) {   // Spiral
-    wall(300, 300, 1000, 70); wall(1230, 300, 70, 1000);
-    wall(300, 1230, 1000, 70); wall(300, 300, 70, 700);
-    wall(560, 560, 560, 70); wall(1050, 560, 70, 480);
-    wall(560, 970, 560, 70);
-    bush4(680, 680, 110, 110);
+  } else if (layout === 8) {   // Bridges (straight, no twisting)
+    wall(180, 470, 520, 64); wall(900, 470, 520, 64);
+    wall(180, 1066, 520, 64); wall(900, 1066, 520, 64);
+    wall4(430 + j(), 720, 64, 160);
+    bush4(680, 680, 120, 120);
     crate4(800, 800); crate4(180, 800);
   } else if (layout === 9) {   // Twin Towers
     wall(360, 360, 200, 200); wall(1040, 1040, 200, 200);
