@@ -1192,6 +1192,10 @@ function botThink(e, zone){
         .sort((a,b)=>dist(a,ball.owner)-dist(b,ball.owner));
       if (mates.length>=3 && mates[2]===e){
         ai.tx = ownGoalX; ai.ty = clamp(ball.owner.y, GOAL_Y0+24, GOAL_Y1-24);
+      } else if (mates.length>=2 && mates[1]===e){
+        // second defender keeps some distance instead of swarming
+        ai.tx = ball.owner.x + (e.team===0?-1:1)*230;
+        ai.ty = clamp(ball.owner.y + (e.spawnY<800?-180:180), 140, 1460);
       } else {
         const t = clamp(dist(e,ball.owner)/420, 0, 0.7);
         ai.tx = ball.owner.x + ball.owner.mvx*t;
@@ -1327,7 +1331,7 @@ function botAct(e, dt, zone){
     const px = -my, py = mx;
     if (!inPond({x:e.x+px*80, y:e.y+py*80})){ mx = px; my = py; }
   }
-  moveEntity(e, mx, my, dt, gameMode==='soccer' ? (e.team===1?1.22:1.13) : ai.enemy ? 0.92 : 1);
+  moveEntity(e, mx, my, dt, gameMode==='soccer' ? (e.team===1?1.03:1.09) : ai.enemy ? 0.92 : 1);
   ai.stuckT += dt;
   if (ai.stuckT > 0.8){
     const moved = Math.hypot(e.x-ai.lastX, e.y-ai.lastY);
@@ -1342,13 +1346,13 @@ function botAct(e, dt, zone){
   // soccer carrier: dribble to goal, kick when close or pressured
   if (gameMode==='soccer' && ball && ball.owner===e){
     const goalX = e.team===0 ? 1545 : 55;
-    const cornerY = e.y<800 ? GOAL_Y1-32 : GOAL_Y0+32;
+    const cornerY = (e.y<800 ? GOAL_Y1-32 : GOAL_Y0+32) + (e.team===1?rand(-70,70):rand(-25,25));
     e.aim = Math.atan2(cornerY-e.y, goalX-e.x);
     const goalDist = Math.hypot(goalX-e.x, cornerY-e.y);
     const pressured = ai.enemy && dist(e,ai.enemy)<210;
-    const shootRange = e.team===1 ? 720 : 620;
+    const shootRange = e.team===1 ? 520 : 580;
     if (goalDist<shootRange)
-      kickBall(e, e.team===1?1220:1100);
+      kickBall(e, e.team===1?1000:1060);
     else if (pressured){
       // trapped far from goal: pass to the most open teammate
       let mate = null, mateScore = -1e9;
@@ -1523,13 +1527,13 @@ function update(dt){
       if (Math.hypot(ball.vx,ball.vy)<14) ball.vx = ball.vy = 0;
       // ball is attracted to the nearest cpu player
       if (ball.kickCd<=0){
-        let near = null, nearD = 170;
+        let near = null, nearD = 105;
         for (const e of entities){
           if (!e.alive || e.isPlayer) continue;
           const dd = dist(e,ball); if (dd<nearD){ nearD=dd; near=e; }
         }
         if (near){
-          const pull = 260*(1-nearD/170);
+          const pull = 150*(1-nearD/105);
           ball.vx += (near.x-ball.x)/(nearD||1)*pull*dt*3;
           ball.vy += (near.y-ball.y)/(nearD||1)*pull*dt*3;
         }
@@ -1554,7 +1558,7 @@ function update(dt){
           for (const e of entities){
             if (!e.alive) continue;
             if (ball.kickCd>0 && e===ball.lastKicker) continue;
-            if (dist(e,ball) < e.r+(e.isPlayer?20:34)){
+            if (dist(e,ball) < e.r+(e.isPlayer?20:26)){
               ball.owner = e; ball.vx = ball.vy = 0;
               floaters.push({x:e.x,y:e.y-48,text:e.isPlayer?'You have the ball — shoot to kick!':e.name+' has the ball',
                 life:0.9,color:'#ffffff'});
