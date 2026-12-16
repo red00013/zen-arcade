@@ -1162,6 +1162,49 @@ function botThink(e, zone){
     ai.tx = e.x + Math.cos(a)*260; ai.ty = e.y + Math.sin(a)*260; ai.crate = null;
     return;
   }
+  if (gameMode==='soccer' && ball){
+    // ALL cpu players are drawn to the ball first
+    const goalX = e.team===0 ? 1545 : 55;
+    const ownGoalX = e.team===0 ? 120 : 1480;
+    if (ball.owner===e){
+      // dribble to goal, swerving away from the nearest defender
+      let tx = goalX, ty = 800;
+      let def = null, defD = 1e9;
+      for (const o of entities){
+        if (o===e || !o.alive || sameTeam(o,e)) continue;
+        const dd = dist(e,o); if (dd<defD){ defD=dd; def=o; }
+      }
+      if (def && defD<300){
+        ty = clamp(e.y + (e.y<def.y?-1:1)*340, 180, 1420);
+        tx = e.x + (e.team===0?1:-1)*420;
+      }
+      ai.tx = tx; ai.ty = ty; ai.crate = null; return;
+    }
+    if (!ball.owner){
+      // everyone races to intercept where the ball WILL be
+      const t = clamp(dist(e,ball)/420, 0, 0.9);
+      ai.tx = clamp(ball.x + ball.vx*t, 70, WORLD-70);
+      ai.ty = clamp(ball.y + ball.vy*t, 70, WORLD-70);
+      ai.crate = null; return;
+    }
+    if (ball.owner.team!==e.team){
+      // two press the carrier, one guards the goal mouth (both teams)
+      const mates = entities.filter(o=>o.alive && o.team===e.team && !o.isPlayer)
+        .sort((a,b)=>dist(a,ball.owner)-dist(b,ball.owner));
+      if (mates.length>=3 && mates[2]===e){
+        ai.tx = ownGoalX; ai.ty = clamp(ball.owner.y, GOAL_Y0+24, GOAL_Y1-24);
+      } else {
+        const t = clamp(dist(e,ball.owner)/420, 0, 0.7);
+        ai.tx = ball.owner.x + ball.owner.mvx*t;
+        ai.ty = ball.owner.y + ball.owner.mvy*t;
+      }
+      ai.crate = null; return;
+    }
+    // teammate has it: sprint ahead toward goal to get open / support
+    ai.tx = clamp(ball.owner.x + (e.team===0?1:-1)*430, 120, WORLD-120);
+    ai.ty = clamp(ball.owner.y + (e.spawnY<800?-330:330), 160, 1440);
+    ai.crate = null; return;
+  }
   if (ai.enemy){
     const d = dist(e, ai.enemy);
     const wantRange = clamp(e.cfg.range*0.68, 200, 380);
@@ -1188,33 +1231,6 @@ function botThink(e, zone){
     return;
   }
   // mode objectives when no enemy is in range
-  if (gameMode==='soccer' && ball){
-    const goalX = e.team===0 ? 1545 : 55;
-    if (ball.owner===e){ ai.tx = goalX; ai.ty = 800; ai.crate = null; return; }
-    if (!ball.owner){
-      // closest teammate chases the loose ball, others spread out
-      let closest = true;
-      for (const o of entities)
-        if (o!==e && o.alive && o.team===e.team && dist(o,ball)<dist(e,ball)) closest = false;
-      if (closest){ ai.tx = ball.x; ai.ty = ball.y; }
-      else { ai.tx = e.spawnX + (e.team===0?260:-260); ai.ty = e.spawnY; }
-      ai.crate = null; return;
-    }
-    if (ball.owner.team!==e.team){
-      if (e.team===1){
-        // closest red pressures the carrier, another guards the goal mouth
-        const reds = entities.filter(o=>o.alive && o.team===1)
-          .sort((a,b)=>dist(a,ball.owner)-dist(b,ball.owner));
-        if (reds[1]===e){
-          ai.tx = 1420; ai.ty = clamp(ball.owner.y, GOAL_Y0+30, GOAL_Y1-30);
-          ai.crate = null; return;
-        }
-      }
-      ai.tx = ball.owner.x; ai.ty = ball.owner.y; ai.crate = null; return;
-    }
-    ai.tx = e.spawnX + (e.team===0?420:-420); ai.ty = e.spawnY;
-    ai.crate = null; return;
-  }
   if (gameMode==='gems'){
     if (e.gems>=6 && ai.enemy){ // rich carrier: fall back, don't die and drop them
       ai.tx = e.spawnX; ai.ty = e.spawnY; ai.crate = null; return;
@@ -1312,7 +1328,7 @@ function botAct(e, dt, zone){
     const px = -my, py = mx;
     if (!inPond({x:e.x+px*80, y:e.y+py*80})){ mx = px; my = py; }
   }
-  moveEntity(e, mx, my, dt, ai.enemy ? 0.92 : 1);
+  moveEntity(e, mx, my, dt, gameMode==='soccer' ? (e.team===1?1.22:1.13) : ai.enemy ? 0.92 : 1);
   ai.stuckT += dt;
   if (ai.stuckT > 0.8){
     const moved = Math.hypot(e.x-ai.lastX, e.y-ai.lastY);
@@ -1327,13 +1343,29 @@ function botAct(e, dt, zone){
   // soccer carrier: dribble to goal, kick when close or pressured
   if (gameMode==='soccer' && ball && ball.owner===e){
     const goalX = e.team===0 ? 1545 : 55;
-    const cornerY = e.team===1 ? (e.y<800 ? GOAL_Y1-36 : GOAL_Y0+36) : 800;
+    const cornerY = e.y<800 ? GOAL_Y1-32 : GOAL_Y0+32;
     e.aim = Math.atan2(cornerY-e.y, goalX-e.x);
     const goalDist = Math.hypot(goalX-e.x, cornerY-e.y);
-    const pressured = ai.enemy && dist(e,ai.enemy)<190;
-    const shootRange = e.team===1 ? 600 : 470;
-    if (goalDist<shootRange || pressured)
-      kickBall(e, e.isPlayer?1020:e.team===1?1120:940);
+    const pressured = ai.enemy && dist(e,ai.enemy)<210;
+    const shootRange = e.team===1 ? 720 : 620;
+    if (goalDist<shootRange)
+      kickBall(e, e.team===1?1220:1100);
+    else if (pressured){
+      // trapped far from goal: pass to the most open teammate
+      let mate = null, mateScore = -1e9;
+      for (const o of entities){
+        if (o===e || !o.alive || !sameTeam(o,e)) continue;
+        let nearestFoe = 1e9;
+        for (const f of entities)
+          if (f.alive && !sameTeam(f,e)) nearestFoe = Math.min(nearestFoe, dist(o,f));
+        const score = nearestFoe + (e.team===0?o.x:-o.x)*0.4;
+        if (score>mateScore){ mateScore=score; mate=o; }
+      }
+      if (mate && dist(e,mate)>220){
+        e.aim = Math.atan2(mate.y+mate.mvy*0.4-e.y, mate.x+mate.mvx*0.4-e.x);
+        kickBall(e, 880);
+      }
+    }
     return;
   }
   // aim + shoot
@@ -1490,6 +1522,19 @@ function update(dt){
       const fr = Math.pow(0.32, dt);
       ball.vx *= fr; ball.vy *= fr;
       if (Math.hypot(ball.vx,ball.vy)<14) ball.vx = ball.vy = 0;
+      // ball is attracted to the nearest cpu player
+      if (ball.kickCd<=0){
+        let near = null, nearD = 170;
+        for (const e of entities){
+          if (!e.alive || e.isPlayer) continue;
+          const dd = dist(e,ball); if (dd<nearD){ nearD=dd; near=e; }
+        }
+        if (near){
+          const pull = 260*(1-nearD/170);
+          ball.vx += (near.x-ball.x)/(nearD||1)*pull*dt*3;
+          ball.vy += (near.y-ball.y)/(nearD||1)*pull*dt*3;
+        }
+      }
       // bounce off walls and arena edges
       if (pointBlocked(ball.x,ball.y)){
         if (!pointBlocked(ball.x-ball.vx*dt,ball.y)) ball.vx *= -0.72;
@@ -1510,7 +1555,7 @@ function update(dt){
           for (const e of entities){
             if (!e.alive) continue;
             if (ball.kickCd>0 && e===ball.lastKicker) continue;
-            if (dist(e,ball) < e.r+20){
+            if (dist(e,ball) < e.r+(e.isPlayer?20:34)){
               ball.owner = e; ball.vx = ball.vy = 0;
               floaters.push({x:e.x,y:e.y-48,text:e.isPlayer?'You have the ball — shoot to kick!':e.name+' has the ball',
                 life:0.9,color:'#ffffff'});
