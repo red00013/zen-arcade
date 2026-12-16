@@ -312,7 +312,15 @@ const charById = {};
       });
       if (trait==='swift'){ cfg.bulletSpeed = Math.round(cfg.bulletSpeed*1.18); cfg.range = Math.round(cfg.range*1.15); }
       if (trait==='nova'){ cfg.splash = Math.max(cfg.splash||0, 80); }
-      const ch = { id:name.toLowerCase().replace(/[^a-z0-9]+/g,'-'), name, emoji, rarity,
+      const COOL_TITLE = { burn:'Inferno', frost:'Glacier', venom:'Venomstrike',
+        shock:'Thunder', drain:'Soulreaper', blastback:'Shockwave', crit:'Deadeye',
+        swift:'Lightspeed', guard:'Ironwall', regen:'Phoenix', magnet:'Graviton',
+        thorns:'Razor', nova:'MEGABLAST', void:'VOIDREAPER' };
+      const displayName = name==='Blast Rex' ? 'REX MEGABLAST'
+        : name==='Blast Nova' ? 'NOVA VOIDREAPER'
+        : rarity==='legendary' ? 'ULTRA ' + name
+        : (COOL_TITLE[trait] || 'Turbo') + ' ' + name;
+      const ch = { id:name.toLowerCase().replace(/[^a-z0-9]+/g,'-'), name, displayName, emoji, rarity,
         classKey, superKey, trait, cfg,
         color:`hsl(${hue},72%,58%)`, dark:`hsl(${hue},72%,36%)`,
         weapon:CLASSES[classKey].label, superName:SUPERS[superKey].label, traitName:TRAITS[trait].label };
@@ -384,12 +392,12 @@ function openWinnerBox(){
     const ch = levelable[Math.floor(Math.random()*levelable.length)];
     save.levels[ch.id] = charLevel(ch.id) + 1;
     result = { kind:'levelup', char:ch, level:save.levels[ch.id],
-      text:' LEVEL UP! ' + ch.name + ' is now Level ' + save.levels[ch.id] + '!' };
+      text:' LEVEL UP! ' + ch.displayName + ' is now Level ' + save.levels[ch.id] + '!' };
   } else if (roll < 0.80 && locked.length){
     const ch = luckyDrop();
     save.unlocked.push(ch.id);
     result = { kind:'unlock', char:ch,
-      text:' NEW CHARACTER! ' + ch.name + ' (' + RARITIES[ch.rarity].label + ')!' };
+      text:' NEW CHARACTER! ' + ch.displayName + ' (' + RARITIES[ch.rarity].label + ')!' };
   } else {
     const stars = 50 + Math.floor(Math.random()*71); // 50-120
     save.stars += stars;
@@ -762,7 +770,7 @@ const cam = {x:800, y:800};
 function makeEntity(ch, x, y, isPlayer){
   const level = isPlayer ? charLevel(ch.id) : 1 + Math.floor(Math.random()*3);
   const h = leveledCfg(ch, level);
-  return { char:ch, level, cfg:h, x, y, vx:0, vy:0, r:23, isPlayer, name:ch.name,
+  return { char:ch, level, cfg:h, x, y, vx:0, vy:0, r:23, isPlayer, name:ch.displayName,
     color:ch.color, dark:ch.dark,
     hp:h.hp, maxHp:h.hp, mvx:0, mvy:0, aim:rand(0,TAU), ammo:3, reloadT:0, fireT:0,
     cubes:0, kills:0, super:0, alive:true, lastShot:-99, lastHurt:-99, hitFlash:0,
@@ -816,7 +824,7 @@ function startMatch(charId, mode){
     const bossChar = charById['blast-rex'];
     bossRef = addFighter(bossChar, 1180, 800, false, 1);
     bossRef.isBoss = true;
-    bossRef.name = 'BOSS ' + bossChar.name;
+    bossRef.name = 'BOSS ' + bossChar.displayName;
     bossRef.r = 52;
     bossRef.maxHp = bossRef.hp = 38000;
     bossRef.cfg = Object.assign({}, bossRef.cfg, {
@@ -1101,7 +1109,7 @@ function showEnd(){
     : p===1 ? ' YOU WIN!' : p<=3 ? ` #${p} — SO CLOSE!` : ` #${p} PLACE`;
   const best = localStorage.getItem('cubeClashBest');
   document.getElementById('endStats').innerHTML =
-    `${MODE_NAMES[gameMode]} · ${player.char.name} · KOs: <b>${endInfo.kills}</b> &nbsp;·&nbsp; Cubes: <b>${endInfo.cubes}</b><br>` +
+    `${MODE_NAMES[gameMode]} · ${player.char.displayName} · KOs: <b>${endInfo.kills}</b> &nbsp;·&nbsp; Cubes: <b>${endInfo.cubes}</b><br>` +
     (endInfo.scoreText ? endInfo.scoreText + '<br>' : '') +
     `⏱ Survived ${Math.floor(matchTime/60)}:${String(Math.floor(matchTime%60)).padStart(2,'0')}` +
     (best ? ` &nbsp;·&nbsp;  Best finish: #${best}` : '') +
@@ -3362,7 +3370,7 @@ function selectCharacter(id){
   selectedCharId = id;
   const ch = charById[id], rar = RARITIES[ch.rarity];
   document.getElementById('selFace').src = portraitURL(ch);
-  document.getElementById('selName').textContent = ch.name;
+  document.getElementById('selName').textContent = ch.displayName;
   const rarEl = document.getElementById('selRarity');
   rarEl.textContent = rar.label;
   rarEl.style.color = rar.glow;
@@ -3407,7 +3415,7 @@ function renderRoster(){
   grid.innerHTML = '';
   for (const ch of ROSTER){
     if (rosterFilter!=='all' && ch.rarity!==rosterFilter) continue;
-    if (q && !(ch.name+' '+ch.weapon+' '+ch.traitName+' '+RARITIES[ch.rarity].label).toLowerCase().includes(q)) continue;
+    if (q && !(ch.displayName+' '+ch.name+' '+ch.weapon+' '+ch.traitName+' '+RARITIES[ch.rarity].label).toLowerCase().includes(q)) continue;
     const rar = RARITIES[ch.rarity];
     const card = document.createElement('button');
     const locked = !isUnlocked(ch.id);
@@ -3416,7 +3424,7 @@ function renderRoster(){
     card.style.background = 'linear-gradient(' + ch.color + ',' + ch.dark + ')';
     card.style.borderColor = rar.color;
     card.innerHTML = '<img class="face" alt="" src="'+portraitURL(ch)+'">' +
-      '<div class="cname">'+ch.name+'</div>' +
+      '<div class="cname">'+ch.displayName+'</div>' +
       '<div class="crarity" style="color:'+rar.glow+'">'+rar.label+'</div>' +
       (locked ? '<div class="clock">LOCKED  '+UNLOCK_COST[ch.rarity]+'</div>'
               : '<div class="clevel"> Lv ' + charLevel(ch.id) + ' · ' + ch.traitName + '</div>');
