@@ -132,7 +132,7 @@ const LEVELS = [
 let levelIdx = 0;
 let unlocked = 1;
 try { unlocked = Math.max(1, parseInt(localStorage.getItem('dotDuoUnlocked') || '1', 10) || 1); } catch (e) {}
-let dots = [], strokes = [], current = null, stars = [], won = false, confetti = [];
+let dots = [], strokes = [], current = null, stars = [], won = false, confetti = [], started = false;
 let audioCtx = null;
 function beep(f, t, type, vol) {
   try {
@@ -154,7 +154,7 @@ function loadLevel(i) {
   const L = LEVELS[levelIdx];
   dots = [makeDot(L.blue[0], L.blue[1], '#42a5f5', '#1565c0'),
           makeDot(L.pink[0], L.pink[1], '#f48fb1', '#c2185b')];
-  strokes = []; current = null; won = false; confetti = [];
+  strokes = []; current = null; won = false; confetti = []; started = false;
   stars = (L.stars || []).map(s => ({ x:s[0], y:s[1], got:false, spin:Math.random()*6 }));
   document.getElementById('lvlLabel').textContent =
     'Level ' + (levelIdx + 1) + ' · ' + L.name;
@@ -304,8 +304,8 @@ function toWorld(e) {
 let drawing = false;
 cv.addEventListener('pointerdown', e => {
   if (won) return;
-  cv.setPointerCapture(e.pointerId);
-  drawing = true;
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  drawing = true; started = true;
   const p = toWorld(e);
   current = { pts:[{ x:p.x, y:p.y, px:p.x, py:p.y }], seg:26 };
 });
@@ -445,7 +445,7 @@ let lastT = performance.now();
 function frame(t) {
   const dt = Math.min(0.033, (t - lastT) / 1000 || 0.016);
   lastT = t;
-  if (!document.hidden) step(dt);
+  if (!document.hidden && started) step(dt);
   render();
   requestAnimationFrame(frame);
 }
