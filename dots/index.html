@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Dot Duo — Zen's Arcade</title>
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; overflow:hidden; }
+  body { font-family:ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif; color:#263238;
+    background:linear-gradient(#fdf6e3,#f7ead1); display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:8px; padding:8px 10px; flex-wrap:wrap; }
+  h1 { margin:0; font-size:clamp(22px,5vw,34px); font-weight:900; color:#5e35b1; }
+  h1 .b { color:#1e88e5; } h1 .p { color:#ec407a; }
+  .spacer { flex:1; }
+  button { font:inherit; font-weight:900; border:3px solid #263238; border-radius:999px;
+    background:#fff; color:#263238; padding:7px 16px; cursor:pointer; box-shadow:0 3px 0 #263238;
+    font-size:15px; touch-action:manipulation; }
+  button:active { transform:translateY(2px); box-shadow:0 1px 0 #263238; }
+  button.primary { background:#ffd54f; }
+  #lvlLabel { font-weight:900; font-size:17px; background:#fff; border:3px solid #263238;
+    border-radius:999px; padding:5px 14px; }
+  #hint { text-align:center; font-weight:800; font-size:clamp(15px,3.4vw,20px); padding:0 12px 6px; color:#455a64; }
+  #wrap { flex:1; position:relative; margin:0 8px 8px; }
+  canvas { position:absolute; inset:0; width:100%; height:100%; border:4px solid #263238;
+    border-radius:18px; background:
+      radial-gradient(circle, rgba(38,50,56,.10) 1.6px, transparent 1.7px) 0 0/26px 26px, #fffdf5;
+    touch-action:none; }
+  #win { position:absolute; inset:0; display:none; align-items:center; justify-content:center;
+    background:rgba(38,50,56,.35); border-radius:18px; z-index:5; }
+  #win .box { background:#fff; border:5px solid #263238; border-radius:26px; padding:26px 34px;
+    text-align:center; box-shadow:0 10px 0 rgba(0,0,0,.3); max-width:88%; }
+  #win h2 { margin:0 0 6px; font-size:38px; color:#5e35b1; }
+  #win p { margin:0 0 16px; font-weight:800; font-size:18px; }
+  #levels { position:absolute; inset:0; display:none; align-items:center; justify-content:center;
+    background:rgba(38,50,56,.45); border-radius:18px; z-index:6; }
+  #levels .box { background:#fff; border:5px solid #263238; border-radius:26px; padding:22px;
+    text-align:center; max-width:92%; max-height:92%; overflow:auto; }
+  #levels h2 { margin:0 0 14px; color:#5e35b1; }
+  .lvlGrid { display:grid; grid-template-columns:repeat(4,64px); gap:10px; justify-content:center; }
+  .lvlGrid button { height:56px; font-size:20px; border-radius:16px; padding:0; }
+  .lvlGrid button.done { background:#a5d6a7; }
+  .lvlGrid button.locked { opacity:.35; }
+  footer { text-align:center; font-weight:700; font-size:13px; padding:0 10px 8px; color:#607d8b; }
+  footer a { color:#5e35b1; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="b">DOT</span> <span class="p">DUO</span></h1>
+  <span id="lvlLabel">Level 1</span>
+  <span class="spacer"></span>
+  <button id="undoBtn">↩ Undo</button>
+  <button id="clearBtn">Clear</button>
+  <button id="restartBtn" class="primary">Restart</button>
+  <button id="levelsBtn">Levels</button>
+</header>
+<div id="hint">Draw shapes to bring the blue dot and pink dot together!</div>
+<div id="wrap">
+  <canvas id="cv"></canvas>
+  <div id="win"><div class="box">
+    <h2>🎉 Together!</h2>
+    <p id="winText">You did it!</p>
+    <button id="againBtn">Play again</button>
+    <button id="nextBtn" class="primary">Next level ▶</button>
+  </div></div>
+  <div id="levels"><div class="box">
+    <h2>Pick a level</h2>
+    <div class="lvlGrid" id="lvlGrid"></div>
+    <p><button id="closeLevels">Close</button></p>
+  </div></div>
+</div>
+<footer>Draw with your finger or mouse · Draw bridges, ramps and slides! · <a href="../">Zen's Arcade</a></footer>
+
+<script>
+'use strict';
+// Dot Duo: draw shapes, physics does the rest. Bring the two dots together.
+// World is 1000x640 logical units, scaled to fit the canvas.
+const W = 1000, H = 640;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+let scale = 1, ox = 0, oy = 0, dpr = 1;
+function resize() {
+  const r = cv.parentElement.getBoundingClientRect();
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  scale = Math.min(r.width / W, r.height / H);
+  ox = (r.width - W * scale) / 2; oy = (r.height - H * scale) / 2;
+}
+window.addEventListener('resize', resize);
+
+// Platforms: [x, y, w, h] rects, or [x1,y1,x2,y2,'seg'] sloped segments (thick).
+// Dots: blue, pink start positions. Stars optional collectibles.
+const LEVELS = [
+  { name:'First Bridge', hint:'Draw a bridge over the gap!',
+    plats:[[60,430,390,470,'seg'],[940,430,550,470,'seg']],
+    blue:[170,400], pink:[830,400], stars:[[500,390]] },
+  { name:'Roll Down', hint:'Blue is up high. Draw a slide!',
+    plats:[[40,220,360,270,'seg'],[700,520,260,26]],
+    blue:[150,190], pink:[800,470], stars:[[480,380]] },
+  { name:'The Wall', hint:'A wall is in the way. Draw a ramp over it!',
+    plats:[[40,480,460,520,'seg'],[960,480,540,520,'seg'],[470,340,60,180]],
+    blue:[170,450], pink:[830,450], stars:[[500,280]] },
+  { name:'Two Islands', hint:'Two gaps! One long drawing, or two short ones?',
+    plats:[[40,450,300,480,'seg'],[380,480,240,24],[485,390,30,90],[960,450,700,480,'seg']],
+    blue:[150,420], pink:[850,420], stars:[[340,400],[660,400]] },
+  { name:'Seesaw Ramp', hint:'Draw a ramp from the seesaw down to Pink!',
+    plats:[[60,560,880,24],[470,490,60,70],[300,462,400,20]],
+    blue:[350,415], pink:[830,510], stars:[[500,380]] },
+  { name:'High Pink', hint:'Pink is stuck up high. Help her roll down!',
+    plats:[[40,540,380,24],[960,220,640,270,'seg']],
+    blue:[130,490], pink:[850,190], stars:[[560,360]] },
+  { name:'The Pit', hint:'Careful — don\'t fall in the pit!',
+    plats:[[40,420,360,460,'seg'],[960,420,600,460,'seg']],
+    blue:[160,390], pink:[840,390], stars:[[500,380]] },
+  { name:'Stairs', hint:'Draw a ramp so Blue can climb up!',
+    plats:[[40,560,420,24],[560,440,180,22],[760,320,200,22]],
+    blue:[380,510], pink:[860,270], stars:[[650,380]] },
+  { name:'Big Drop', hint:'Both dots are falling! Catch them together.',
+    plats:[[300,560,400,24]],
+    blue:[260,120], pink:[740,120], stars:[[500,300]] },
+  { name:'Twin Towers', hint:'Two towers, one big gap. Think!',
+    plats:[[80,280,320,320,'seg'],[80,320,40,290],[920,280,680,320,'seg'],[880,320,40,290]],
+    blue:[170,250], pink:[830,250], stars:[[500,240]] },
+  { name:'The Bowl', hint:'Roll them both into the bowl.',
+    plats:[[40,280,340,330,'seg'],[960,280,660,330,'seg'],[340,560,320,24],[485,470,30,90],[300,470,90,20],[610,470,90,20]],
+    blue:[160,250], pink:[840,250], stars:[[500,480]] },
+  { name:'Grand Finale', hint:'Everything you learned. You can do it, Zen!',
+    plats:[[40,450,280,490,'seg'],[960,450,720,490,'seg'],[430,360,140,22],[480,470,40,110]],
+    blue:[150,420], pink:[850,420], stars:[[500,290],[350,410],[650,410]] },
+];
+
+let levelIdx = 0;
+let unlocked = 1;
+try { unlocked = Math.max(1, parseInt(localStorage.getItem('dotDuoUnlocked') || '1', 10) || 1); } catch (e) {}
+let dots = [], strokes = [], current = null, stars = [], won = false, confetti = [];
+let audioCtx = null;
+function beep(f, t, type, vol) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(vol || 0.06, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (t || 0.15));
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + (t || 0.15));
+  } catch (e) {}
+}
+
+function makeDot(x, y, color, dark) {
+  return { x, y, px:x, py:y, r:26, color, dark, blink: Math.random()*3, happy:0, gnx:0, gny:-1, grounded:false };
+}
+function loadLevel(i) {
+  levelIdx = Math.max(0, Math.min(LEVELS.length - 1, i));
+  const L = LEVELS[levelIdx];
+  dots = [makeDot(L.blue[0], L.blue[1], '#42a5f5', '#1565c0'),
+          makeDot(L.pink[0], L.pink[1], '#f48fb1', '#c2185b')];
+  strokes = []; current = null; won = false; confetti = [];
+  stars = (L.stars || []).map(s => ({ x:s[0], y:s[1], got:false, spin:Math.random()*6 }));
+  document.getElementById('lvlLabel').textContent =
+    'Level ' + (levelIdx + 1) + ' · ' + L.name;
+  document.getElementById('hint').textContent = L.hint;
+  document.getElementById('win').style.display = 'none';
+}
+
+// --- physics (verlet) ---
+const GRAV = 1500;
+function plats() { return LEVELS[levelIdx].plats; }
+function collideRect(p, r, rect) {
+  const [x, y, w, h] = rect;
+  const cx = Math.max(x, Math.min(x + w, p.x)), cy = Math.max(y, Math.min(y + h, p.y));
+  let dx = p.x - cx, dy = p.y - cy, d2 = dx*dx + dy*dy;
+  if (d2 >= r*r) return false;
+  if (d2 < 0.0001) { // center inside: push up
+    p.y = y - r; return true;
+  }
+  const d = Math.sqrt(d2);
+  p.x = cx + dx / d * r; p.y = cy + dy / d * r;
+  return true;
+}
+function collideSeg(p, r, seg) {
+  const [x1,y1,x2,y2] = seg, thick = 13;
+  const dx = x2-x1, dy = y2-y1, len2 = dx*dx+dy*dy;
+  let t = len2 ? ((p.x-x1)*dx + (p.y-y1)*dy)/len2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  const cx = x1+dx*t, cy = y1+dy*t;
+  let px = p.x-cx, py = p.y-cy;
+  const rr = r+thick, d2 = px*px+py*py;
+  if (d2 >= rr*rr) return false;
+  if (d2 < 0.0001) { p.y = cy-rr; return true; }
+  const d = Math.sqrt(d2);
+  p.x = cx + px/d*rr; p.y = cy + py/d*rr;
+  return true;
+}
+function collidePlat(p, r, plat) {
+  const beforeX = p.x, beforeY = p.y;
+  const hit = plat[4]==='seg' ? collideSeg(p, r, plat) : collideRect(p, r, plat);
+  if (hit && p.grounded !== undefined) {
+    let nx = p.x-beforeX, ny = p.y-beforeY;
+    const nl = Math.hypot(nx,ny);
+    if (nl > 0.001) { p.gnx = nx/nl; p.gny = ny/nl; p.grounded = true; }
+  }
+  return hit;
+}
+function step(dt) {
+  const sub = 3, sdt = dt / sub;
+  for (let s = 0; s < sub; s++) {
+    // integrate dots
+    for (const d of dots) {
+      if (d.grounded) { // roll downhill: tangential gravity
+        const gn = GRAV * d.gny; // gravity vector (0,GRAV) dot normal
+        const tx = -gn * d.gnx, ty = GRAV - gn * d.gny;
+        d.px -= tx * sdt * sdt * 5; d.py -= ty * sdt * sdt * 5;
+      }
+      d.grounded = false;
+      let vx = (d.x - d.px) * 0.999, vy = (d.y - d.py) * 0.999;
+      const sp = Math.hypot(vx, vy), maxSp = 2.6;
+      if (sp > maxSp) { vx *= maxSp/sp; vy *= maxSp/sp; }
+      d.px = d.x; d.py = d.y;
+      d.x += vx; d.y += vy + GRAV * sdt * sdt;
+    }
+    // constraints + collisions, a few passes
+    for (let it = 0; it < 6; it++) {
+      // dots vs platforms, walls, floor
+      for (const d of dots) {
+        for (const rect of plats()) collidePlat(d, d.r, rect);
+        d.x = Math.max(d.r, Math.min(W - d.r, d.x));
+      }
+      // dots vs stroke points (dot is heavier)
+      for (const d of dots) for (const st of strokes) for (const p of st.pts) {
+        let dx = d.x - p.x, dy = d.y - p.y;
+        const rr = d.r + 7, d2 = dx*dx + dy*dy;
+        if (d2 < rr*rr && d2 > 0.0001) {
+          const dist = Math.sqrt(d2), push = (rr - dist);
+          dx /= dist; dy /= dist;
+          if (dy < -0.3) { d.gnx = dx; d.gny = dy; d.grounded = true; }
+          d.x += dx * push; d.y += dy * push;
+        }
+      }
+      // dot vs dot
+      const [a, b] = dots;
+      let dx = b.x - a.x, dy = b.y - a.y;
+      const rr = a.r + b.r, d2 = dx*dx + dy*dy;
+      if (d2 < rr*rr && d2 > 0.0001) {
+        const dist = Math.sqrt(d2), push = (rr - dist) / 2;
+        dx /= dist; dy /= dist;
+        a.x -= dx * push; a.y -= dy * push;
+        b.x += dx * push; b.y += dy * push;
+      }
+    }
+  }
+  if (!won && dots.some(d => d.y > H + 30)) {
+    beep(220, 0.25, 'sawtooth', 0.05);
+    loadLevel(levelIdx);
+    document.getElementById('hint').textContent = 'Oops, a dot fell! Try again — ' + LEVELS[levelIdx].hint;
+    return;
+  }
+  // stars
+  for (const s of stars) {
+    if (s.got) continue;
+    s.spin += dt * 3;
+    for (const d of dots)
+      if (Math.hypot(d.x - s.x, d.y - s.y) < d.r + 22) {
+        s.got = true; beep(990, 0.18, 'triangle', 0.07);
+        burst(s.x, s.y, '#ffd54f', 14);
+      }
+  }
+  // win: dots touching
+  const [a, b] = dots;
+  if (!won && (a.grounded || b.grounded) && Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r + 4) {
+    won = true; a.happy = b.happy = 1;
+    beep(660, 0.2, 'triangle', 0.08);
+    setTimeout(() => beep(880, 0.25, 'triangle', 0.08), 140);
+    setTimeout(() => beep(1320, 0.35, 'triangle', 0.08), 300);
+    burst((a.x+b.x)/2, (a.y+b.y)/2 - 30, '#ec407a', 26);
+    burst((a.x+b.x)/2, (a.y+b.y)/2 - 30, '#42a5f5', 26);
+    burst((a.x+b.x)/2, (a.y+b.y)/2 - 30, '#ffd54f', 26);
+    unlocked = Math.max(unlocked, Math.min(LEVELS.length, levelIdx + 2));
+    try { localStorage.setItem('dotDuoUnlocked', String(unlocked)); } catch (e) {}
+    const gotStars = stars.filter(s => s.got).length;
+    document.getElementById('winText').textContent =
+      (levelIdx === LEVELS.length - 1 ? 'You beat the whole game, Zen! 🏆' :
+       'Blue and Pink are together!') +
+      (stars.length ? '  Stars: ' + '⭐'.repeat(gotStars) + '☆'.repeat(stars.length - gotStars) : '');
+    document.getElementById('nextBtn').textContent =
+      levelIdx === LEVELS.length - 1 ? 'Play level 1 again ▶' : 'Next level ▶';
+    setTimeout(() => { document.getElementById('win').style.display = 'flex'; }, 650);
+  }
+  for (const d of dots) { d.blink -= dt; if (d.blink < -0.14) d.blink = 2 + Math.random() * 2.5; }
+  confetti = confetti.filter(c => (c.life -= dt) > 0);
+  for (const c of confetti) { c.x += c.vx * dt; c.y += c.vy * dt; c.vy += 700 * dt; }
+}
+function burst(x, y, color, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = 90 + Math.random() * 260;
+    confetti.push({ x, y, vx:Math.cos(a)*v, vy:Math.sin(a)*v - 120, life:0.7 + Math.random()*0.6, color });
+  }
+}
+
+// --- drawing input ---
+function toWorld(e) {
+  const r = cv.getBoundingClientRect();
+  return { x:(e.clientX - r.left - ox) / scale, y:(e.clientY - r.top - oy) / scale };
+}
+let drawing = false;
+cv.addEventListener('pointerdown', e => {
+  if (won) return;
+  cv.setPointerCapture(e.pointerId);
+  drawing = true;
+  const p = toWorld(e);
+  current = { pts:[{ x:p.x, y:p.y, px:p.x, py:p.y }], seg:26 };
+});
+cv.addEventListener('pointermove', e => {
+  if (!drawing || !current) return;
+  const p = toWorld(e), last = current.pts[current.pts.length - 1];
+  if (Math.hypot(p.x - last.x, p.y - last.y) >= current.seg && current.pts.length < 60)
+    current.pts.push({ x:p.x, y:p.y, px:p.x, py:p.y });
+});
+function endDraw() {
+  if (!drawing) return;
+  drawing = false;
+  if (current && current.pts.length >= 2) { strokes.push(current); beep(440, 0.08, 'sine', 0.03); }
+  current = null;
+}
+cv.addEventListener('pointerup', endDraw);
+cv.addEventListener('pointercancel', endDraw);
+
+// --- render ---
+function drawDot(d, other) {
+  ctx.save();
+  ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+  ctx.fillStyle = d.color; ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = d.dark; ctx.stroke();
+  // shine
+  ctx.beginPath(); ctx.arc(d.x - 9, d.y - 10, 7, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fill();
+  // eyes look at partner
+  const look = Math.atan2(other.y - d.y, other.x - d.x);
+  const lx = Math.cos(look) * 4, ly = Math.sin(look) * 3;
+  for (const s of [-1, 1]) {
+    const ex = d.x + s * 9 + lx, ey = d.y - 3 + ly;
+    if (d.happy) { // happy closed eyes
+      ctx.beginPath(); ctx.arc(ex, ey + 2, 5, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.lineWidth = 3; ctx.strokeStyle = '#263238'; ctx.stroke();
+    } else if (d.blink < 0) {
+      ctx.beginPath(); ctx.moveTo(ex - 4, ey); ctx.lineTo(ex + 4, ey);
+      ctx.lineWidth = 3; ctx.strokeStyle = '#263238'; ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.arc(ex, ey, 4.6, 0, Math.PI * 2);
+      ctx.fillStyle = '#263238'; ctx.fill();
+      ctx.beginPath(); ctx.arc(ex + 1.5, ey - 1.5, 1.6, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff'; ctx.fill();
+    }
+  }
+  // mouth
+  ctx.beginPath();
+  if (d.happy) ctx.arc(d.x, d.y + 6, 8, 0.15 * Math.PI, 0.85 * Math.PI);
+  else ctx.arc(d.x, d.y + 8, 6, 0.2 * Math.PI, 0.8 * Math.PI);
+  ctx.lineWidth = 3; ctx.strokeStyle = '#263238'; ctx.stroke();
+  // cheeks
+  ctx.fillStyle = 'rgba(255,255,255,.35)';
+  ctx.beginPath(); ctx.arc(d.x - 15, d.y + 6, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(d.x + 15, d.y + 6, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function drawStroke(st, ghost) {
+  if (st.pts.length < 2) return;
+  ctx.save();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(st.pts[0].x, st.pts[0].y);
+  for (let i = 1; i < st.pts.length - 1; i++) {
+    const mx = (st.pts[i].x + st.pts[i+1].x) / 2, my = (st.pts[i].y + st.pts[i+1].y) / 2;
+    ctx.quadraticCurveTo(st.pts[i].x, st.pts[i].y, mx, my);
+  }
+  const last = st.pts[st.pts.length - 1];
+  ctx.lineTo(last.x, last.y);
+  ctx.strokeStyle = ghost ? 'rgba(94,53,177,.45)' : '#5e35b1';
+  ctx.lineWidth = 15; ctx.stroke();
+  ctx.strokeStyle = ghost ? 'rgba(179,157,219,.6)' : '#9575cd';
+  ctx.lineWidth = 7; ctx.stroke();
+  ctx.restore();
+}
+function drawStar(s) {
+  if (s.got) return;
+  ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(Math.sin(s.spin) * 0.35);
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? 10 : 23, a = i / 10 * Math.PI * 2 - Math.PI / 2;
+    ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#ffd54f'; ctx.fill();
+  ctx.lineWidth = 3.5; ctx.strokeStyle = '#f9a825'; ctx.stroke();
+  ctx.restore();
+}
+function render() {
+  const r = cv.getBoundingClientRect();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, r.width, r.height);
+  ctx.translate(ox, oy); ctx.scale(scale, scale);
+  // platforms
+  for (const plat of plats()) {
+    if (plat[4] === 'seg') {
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(plat[0], plat[1]); ctx.lineTo(plat[2], plat[3]);
+      ctx.lineWidth = 30; ctx.strokeStyle = '#4e342e'; ctx.stroke();
+      ctx.lineWidth = 22; ctx.strokeStyle = '#8d6e63'; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(plat[0], plat[1]-8); ctx.lineTo(plat[2], plat[3]-8);
+      ctx.lineWidth = 9; ctx.strokeStyle = '#66bb6a'; ctx.stroke();
+      continue;
+    }
+    const [x, y, w, h] = plat;
+    ctx.beginPath();
+    const rad = Math.min(12, h / 2);
+    ctx.roundRect(x, y, w, h, rad);
+    ctx.fillStyle = '#8d6e63'; ctx.fill();
+    ctx.lineWidth = 3.5; ctx.strokeStyle = '#4e342e'; ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(x, y, w, Math.min(12, h), rad);
+    ctx.fillStyle = '#66bb6a'; ctx.fill();
+  }
+  for (const s of stars) drawStar(s);
+  for (const st of strokes) drawStroke(st, false);
+  if (current) drawStroke(current, true);
+  drawDot(dots[0], dots[1]);
+  drawDot(dots[1], dots[0]);
+  if (won) { // heart above them
+    const x = (dots[0].x + dots[1].x) / 2, y = Math.min(dots[0].y, dots[1].y) - 52;
+    ctx.save(); ctx.translate(x, y); ctx.scale(1.6, 1.6);
+    ctx.beginPath();
+    ctx.moveTo(0, 8);
+    ctx.bezierCurveTo(-16, -6, -7, -18, 0, -8);
+    ctx.bezierCurveTo(7, -18, 16, -6, 0, 8);
+    ctx.fillStyle = '#ec407a'; ctx.fill();
+    ctx.restore();
+  }
+  for (const c of confetti) {
+    ctx.globalAlpha = Math.min(1, c.life * 2);
+    ctx.fillStyle = c.color;
+    ctx.fillRect(c.x - 4, c.y - 4, 8, 8);
+  }
+  ctx.globalAlpha = 1;
+}
+
+let lastT = performance.now();
+function frame(t) {
+  const dt = Math.min(0.033, (t - lastT) / 1000 || 0.016);
+  lastT = t;
+  if (!document.hidden) step(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+
+// --- buttons ---
+document.getElementById('undoBtn').onclick = () => { strokes.pop(); };
+document.getElementById('clearBtn').onclick = () => { strokes = []; };
+document.getElementById('restartBtn').onclick = () => loadLevel(levelIdx);
+document.getElementById('againBtn').onclick = () => loadLevel(levelIdx);
+document.getElementById('nextBtn').onclick = () =>
+  loadLevel(levelIdx === LEVELS.length - 1 ? 0 : levelIdx + 1);
+const levelsEl = document.getElementById('levels');
+document.getElementById('levelsBtn').onclick = () => {
+  const grid = document.getElementById('lvlGrid');
+  grid.innerHTML = '';
+  LEVELS.forEach((L, i) => {
+    const b = document.createElement('button');
+    b.textContent = i + 1;
+    if (i < unlocked - 1) b.className = 'done';
+    if (i >= unlocked) { b.className = 'locked'; b.textContent = '🔒'; }
+    b.onclick = () => { if (i < unlocked) { loadLevel(i); levelsEl.style.display = 'none'; } };
+    grid.appendChild(b);
+  });
+  levelsEl.style.display = 'flex';
+};
+document.getElementById('closeLevels').onclick = () => levelsEl.style.display = 'none';
+
+resize();
+loadLevel(Math.min(unlocked - 1, LEVELS.length - 1));
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
